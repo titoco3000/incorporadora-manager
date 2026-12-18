@@ -248,7 +248,7 @@
 	}
 
 	.picker-btn:hover:not(:disabled) {
-		color: white;
+		color: var(--text-color-2);
 	}
 
 	.picker-btn:disabled {

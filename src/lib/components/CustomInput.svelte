@@ -347,7 +347,7 @@
 
 	textarea:focus,
 	input:focus {
-		outline: 2px solid yellow;
+		outline: 2px solid var(--focus-color);
 		border-radius: 5px;
 		background-color: var(--bg-color-4);
 	}

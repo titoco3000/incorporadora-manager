@@ -133,8 +133,8 @@
 	}
 
 	.label.highlighted {
-		background: #f0f0f0;
-		color: rgb(45, 45, 45);
+		background: var(--bg-color-4);
+		color: var(--text-color-2);
 	}
 
 	.tag {

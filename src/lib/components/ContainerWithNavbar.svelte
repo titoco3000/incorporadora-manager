@@ -24,6 +24,7 @@
 
 	import PageButton from './PageButton.svelte';
 	import CompanyHeader from './CompanyHeader.svelte';
+	import ThemeButton from './ThemeButton.svelte';
 
 	let { children } = $props<{
 		children?: Snippet;
@@ -85,12 +86,13 @@
 
 		<div class="spacer"></div>
 
-		<SidebarItem isOpen={true} label="">
+		<div class="session">
+			<ThemeButton />
 			<button class="logout-button" onclick={handleLogout}>
 				<LogOut size={18} />
 				Sair
 			</button>
-		</SidebarItem>
+		</div>
 	{/snippet}
 	{@render children?.()}
 </ContainerWithMenu>
@@ -103,6 +105,11 @@
 	}
 	.spacer {
 		flex: 1;
+	}
+	.session {
+		display: flex;
+		flex-direction: column;
+		padding: 1rem;
 	}
 	.logout-button {
 		display: flex;

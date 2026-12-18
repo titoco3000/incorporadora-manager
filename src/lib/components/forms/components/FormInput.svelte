@@ -83,7 +83,7 @@
 		font-size: 0.875rem;
 		line-height: 1.5;
 		background-color: var(--bg-color-3);
-		border: 1px solid #d1d5db;
+		border: 1px solid light-dark(#b8b4b0, #d1d5db);
 		border-radius: 0.375rem;
 		transition:
 			border-color 0.15s ease-in-out,
