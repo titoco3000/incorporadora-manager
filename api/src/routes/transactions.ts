@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { and, eq, gte, lte } from 'drizzle-orm';
+import { and, desc, eq, gte, lte } from 'drizzle-orm';
 import { db, write } from '../db/index.ts';
 import { company, transaction, transactionType } from '../db/schema.ts';
 import { getDbErrorMessage } from '../db/errors.ts';
@@ -11,6 +11,18 @@ const app = new Hono<Env>();
 app.get('/', async (c) => {
 	try {
 		const q = (k: string) => c.req.query(k);
+
+		// The last entries made, whatever their dates
+		const recent = parseInt(q('recent') ?? '');
+		if (recent > 0) {
+			const rows = await db
+				.select()
+				.from(transaction)
+				.orderBy(desc(transaction.id))
+				.limit(Math.min(recent, 50));
+			return c.json(rows);
+		}
+
 		const conditions = [];
 		if (q('companyId')) conditions.push(eq(transaction.companyId, parseInt(q('companyId')!)));
 		if (q('buildingId')) conditions.push(eq(transaction.buildingId, parseInt(q('buildingId')!)));

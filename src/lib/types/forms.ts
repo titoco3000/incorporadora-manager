@@ -27,5 +27,6 @@ export type FormFieldDefinition = {
 	required?: boolean;
 	value?: FormFieldValue;
 	postKey?: string;
-	onChange?: (arg0: unknown) => void;
+	allowCreate?: boolean; // supplier and client lists: offer to register what was typed
+	onChange?: (value: any) => void;
 };

@@ -152,10 +152,7 @@
 		{disabled}
 		{...rest}
 		bind:value={text}
-		onfocus={(e) => {
-			show();
-			e.currentTarget.select();
-		}}
+		onfocus={(e) => e.currentTarget.select()}
 		onclick={show}
 		oninput={() => {
 			show();

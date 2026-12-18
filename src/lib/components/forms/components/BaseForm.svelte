@@ -1,88 +1,79 @@
 <script lang="ts" generics="T extends Record<string, any>">
-	import DynamicallyReloadedBlock from '$lib/components/DynamicallyReloadedBlock.svelte';
+	import { invalidateAll } from '$app/navigation';
+	import { showToast } from '$lib/toast.svelte';
 	import type { FormFieldDefinition } from '$lib/types/forms';
 	import FormInput from './FormInput.svelte';
 
 	let {
 		fields,
-		label = 'Form',
+		label,
 		post,
-		data = $bindable(),
+		data = $bindable({} as T),
+		describe,
 		onClear
-	} = $props<{
+	}: {
 		fields: FormFieldDefinition[];
-		label?: string;
-		post: (data: T) => Promise<any>;
-		data?: object;
+		label: string;
+		post: (data: any) => Promise<any>;
+		data?: T;
+		describe?: (saved: any, data: T) => string; // message shown after saving
 		onClear?: () => void;
-	}>();
+	} = $props();
 
-	// Initialize data if it wasn't provided by the parent
-	if (!data) data = {} as T;
-
+	let form: HTMLFormElement;
 	let saving = $state(false);
-	let feedback = $state<{ message: string; type: 'success' | 'error' } | null>(null);
+	let error = $state('');
 
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
+		if (saving) return;
 		saving = true;
-		feedback = null;
+		error = '';
 
 		try {
 			const payload: Record<string, any> = {};
-
-			fields.forEach((field: FormFieldDefinition) => {
-				const rawValue = data[field.name];
-				const value =
-					rawValue && typeof rawValue === 'object' && 'id' in rawValue ? rawValue.id : rawValue;
-				if (field.type === 'bool') {
-					// Always sent: unchecked means false, not "use the default"
-					payload[field.postKey || field.name] = !!value;
-				} else if (value) {
-					payload[field.postKey || field.name] = value;
-				}
-			});
-
-			await post(payload as T);
-
-			feedback = { message: 'Salvo com sucesso.', type: 'success' };
-			data = {} as T;
-			if (onClear) {
-				onClear();
+			for (const field of fields) {
+				const raw = data[field.name];
+				const value = raw && typeof raw === 'object' && 'id' in raw ? raw.id : raw;
+				// Unchecked means false, not "use the default"
+				if (field.type === 'bool') payload[field.postKey || field.name] = !!value;
+				else if (value) payload[field.postKey || field.name] = value;
 			}
+
+			const saved = await post(payload);
+			showToast(describe?.(saved, data) ?? `"${saved.name ?? label}" salvo.`, {
+				historyId: saved.historyId
+			});
+			data = {} as T;
+			onClear?.();
+			// Ready for the next one. Not on phones: the keyboard would cover the confirmation.
+			if (matchMedia('(pointer: fine)').matches) form.querySelector('input')?.focus();
+			await invalidateAll();
 		} catch (err) {
-			feedback = {
-				message: err instanceof Error ? err.message : 'Não foi possível salvar. Tente de novo.',
-				type: 'error'
-			};
+			error = (err as Error).message || 'Não foi possível salvar. Tente de novo.';
 		} finally {
 			saving = false;
 		}
 	}
 </script>
 
-<form onsubmit={handleSubmit}>
-	<DynamicallyReloadedBlock loading={false}>
-		<h2 class="form-title">{label}</h2>
+<form bind:this={form} onsubmit={handleSubmit}>
+	<h1 class="form-title">{label}</h1>
+	<div class="form-fields">
+		{#each fields as field (field.name)}
+			<FormInput {field} bind:value={data[field.name as keyof T]} />
+		{/each}
+	</div>
 
-		<div class="form-fields">
-			{#each fields as field (field.name)}
-				<FormInput {field} bind:value={data[field.name]} />
-			{/each}
-		</div>
+	{#if error}
+		<p class="error" role="alert">{error}</p>
+	{/if}
 
-		{#if feedback}
-			<p class="feedback {feedback.type}">
-				{feedback.message}
-			</p>
-		{/if}
-
-		<div class="form-actions">
-			<button type="submit" class="btn btn-primary" disabled={saving}>
-				{saving ? 'Salvando...' : 'Salvar'}
-			</button>
-		</div>
-	</DynamicallyReloadedBlock>
+	<div class="form-actions">
+		<button type="submit" class="btn btn-primary" disabled={saving}>
+			{saving ? 'Salvando...' : 'Salvar'}
+		</button>
+	</div>
 </form>
 
 <style>
@@ -115,21 +106,13 @@
 		justify-content: flex-end;
 		gap: 0.75rem;
 		padding-top: 1rem;
-		border-top: 1px solid;
+		border-top: 1px solid var(--border-color-1);
 	}
 
-	.feedback {
+	.error {
 		padding: 0.75rem;
 		border-radius: 0.375rem;
 		margin-bottom: 1rem;
-		font-size: 1rem;
-	}
-
-	.feedback.success {
-		background-color: var(--bg-color-success-panel);
-	}
-
-	.feedback.error {
 		background-color: var(--bg-color-error-panel);
 		color: var(--text-color-error-panel);
 	}

@@ -25,6 +25,10 @@
 
 	--primary-color: #1d4ed8;
 
+	/* Charts: a pair that color-blind people can tell apart, checked on both backgrounds */
+	--income-color: light-dark(#2a78d6, #3987e5);
+	--expense-color: light-dark(#eb6834, #d95926);
+
 	--border-radius: 10px;
 
 	/* Every font size is in rem, so this scales all the text (see textSize in app.html) */
