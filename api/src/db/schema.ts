@@ -3,6 +3,7 @@
 // (references are bigint too). mode 'number': JS numbers, not strings, like before.
 // CACHE 1 keeps ids sequential (DSQL accepts only 1 or >= 65536). BY DEFAULT (not ALWAYS) so undo and the copy
 // script can insert rows with their original id.
+import { sql, type AnyColumn } from 'drizzle-orm';
 import {
 	pgTable,
 	text,
@@ -11,6 +12,7 @@ import {
 	date,
 	numeric,
 	unique,
+	uniqueIndex,
 	timestamp,
 	jsonb
 } from 'drizzle-orm/pg-core';
@@ -18,34 +20,53 @@ import {
 const int = (name: string) => bigint(name, { mode: 'number' });
 const id = () => int('id').primaryKey().generatedByDefaultAsIdentity({ cache: 1 });
 
-export const transactionType = pgTable('transaction_type', {
-	id: id(),
-	name: text('name').notNull(),
-	isExpense: boolean('is_expense').default(true).notNull()
-});
+// Names are unique ignoring case, accents and surrounding spaces: 'Água' = 'agua '.
+// translate() also covers accented capitals, which lower() leaves alone in DSQL's C collation.
+const uniqueName = (index: string, name: AnyColumn) =>
+	uniqueIndex(index).on(
+		sql`(lower(translate(btrim(${name}), 'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑáàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn')))`
+	);
 
-export const building = pgTable('building', {
-	id: id(),
-	name: text('name').notNull().unique(),
-	address: text('address').notNull(),
-	iptuId: text('iptu_id'),
-	insuranceInfo: text('insurance_info'),
-	characteristics: text('characteristics'),
-	obs: text('obs')
-});
+export const transactionType = pgTable(
+	'transaction_type',
+	{
+		id: id(),
+		name: text('name').notNull(),
+		isExpense: boolean('is_expense').default(true).notNull()
+	},
+	(t) => [uniqueName('transaction_type_name_ci_unique', t.name)]
+);
 
-export const company = pgTable('company', {
-	id: id(),
-	name: text('name').notNull().unique(),
-	cnpj: text('cnpj'),
-	hqAddress: text('hq_address'),
-	stateId: text('state_id'),
-	municipalityId: text('municipality_id'),
-	transactionTypeId: int('transaction_type_id').references(() => transactionType.id),
-	isSupplier: boolean('is_supplier').default(false).notNull(),
-	isClient: boolean('is_client').default(false).notNull(),
-	obs: text('obs')
-});
+export const building = pgTable(
+	'building',
+	{
+		id: id(),
+		name: text('name').notNull().unique(),
+		address: text('address').notNull(),
+		iptuId: text('iptu_id'),
+		insuranceInfo: text('insurance_info'),
+		characteristics: text('characteristics'),
+		obs: text('obs')
+	},
+	(t) => [uniqueName('building_name_ci_unique', t.name)]
+);
+
+export const company = pgTable(
+	'company',
+	{
+		id: id(),
+		name: text('name').notNull().unique(),
+		cnpj: text('cnpj'),
+		hqAddress: text('hq_address'),
+		stateId: text('state_id'),
+		municipalityId: text('municipality_id'),
+		transactionTypeId: int('transaction_type_id').references(() => transactionType.id),
+		isSupplier: boolean('is_supplier').default(false).notNull(),
+		isClient: boolean('is_client').default(false).notNull(),
+		obs: text('obs')
+	},
+	(t) => [uniqueName('company_name_ci_unique', t.name)]
+);
 
 export const contract = pgTable('contract', {
 	id: id(),

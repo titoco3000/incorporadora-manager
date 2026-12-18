@@ -3,6 +3,7 @@
 import { Hono } from 'hono';
 import { and, eq, type SQL } from 'drizzle-orm';
 import { db, write } from '../db/index.ts';
+import { getDbErrorMessage } from '../db/errors.ts';
 import { recordHistory } from '../history.ts';
 import type { Env } from '../env.ts';
 
@@ -55,6 +56,8 @@ export function crud(opts: {
 			});
 			return c.json(created, 201);
 		} catch (error) {
+			const message = getDbErrorMessage(error);
+			if (message) return c.json({ error: message }, 409);
 			console.error(error);
 			return c.json({ error: `Failed to create ${noun}` }, 500);
 		}
@@ -83,6 +86,8 @@ export function crud(opts: {
 			if (!updated) return c.json({ error: `${Noun} not found` }, 404);
 			return c.json(updated);
 		} catch (error) {
+			const message = getDbErrorMessage(error);
+			if (message) return c.json({ error: message }, 409);
 			console.error(error);
 			return c.json({ error: `Failed to update ${noun}` }, 500);
 		}
@@ -110,6 +115,8 @@ export function crud(opts: {
 			if (!deleted) return c.json({ error: `${Noun} not found` }, 404);
 			return c.json({ success: true });
 		} catch (error) {
+			const message = getDbErrorMessage(error);
+			if (message) return c.json({ error: message }, 409);
 			console.error(error);
 			return c.json({ error: `Failed to delete ${noun}` }, 500);
 		}

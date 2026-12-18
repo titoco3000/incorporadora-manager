@@ -1,7 +1,10 @@
 const constraintMessages: Record<string, string> = {
 	document_company_unique: 'Já existe uma transação com este documento para esta empresa.',
+	transaction_type_name_ci_unique: 'Já existe um tipo de transação com este nome.',
 	building_name_unique: 'Já existe um imóvel com este nome.',
+	building_name_ci_unique: 'Já existe um imóvel com este nome.',
 	company_name_unique: 'Já existe uma empresa com este nome.',
+	company_name_ci_unique: 'Já existe uma empresa com este nome.',
 	whitelist_entry_email_unique: 'Este email já está na whitelist.',
 	user_email_unique: 'Já existe um usuário com este email.'
 };

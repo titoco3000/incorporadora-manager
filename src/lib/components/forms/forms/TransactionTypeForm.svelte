@@ -19,9 +19,8 @@
 		{
 			label: 'É uma Despesa',
 			type: 'bool',
-			name: 'is_expense',
-			size: 0.5,
-			required: true
+			name: 'isExpense',
+			size: 0.5
 		}
 	]}
 	post={api.transactionTypes.post}

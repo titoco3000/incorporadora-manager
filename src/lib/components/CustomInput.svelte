@@ -114,12 +114,12 @@
 		if (e instanceof Event) {
 			const target = e.target as HTMLInputElement | HTMLTextAreaElement;
 
-			let rawValue: string | boolean = target.value;
+			let rawValue = target.value;
 
 			if (type === 'cnpj') {
 				rawValue = formatCnpj(rawValue);
 				target.value = rawValue;
-			} else if (type == 'bool') rawValue = target.value === 'on';
+			}
 
 			value = rawValue;
 		} else {
@@ -301,7 +301,6 @@
 		{...rest}
 		bind:checked={value}
 		type="checkbox"
-		oninput={handleInput}
 	/>
 {:else if type == 'value'}
 	<ValueInput

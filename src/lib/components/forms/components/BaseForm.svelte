@@ -35,7 +35,10 @@
 				const rawValue = data[field.name];
 				const value =
 					rawValue && typeof rawValue === 'object' && 'id' in rawValue ? rawValue.id : rawValue;
-				if (value) {
+				if (field.type === 'bool') {
+					// Always sent: unchecked means false, not "use the default"
+					payload[field.postKey || field.name] = !!value;
+				} else if (value) {
 					payload[field.postKey || field.name] = value;
 				}
 			});
