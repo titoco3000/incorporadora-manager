@@ -38,8 +38,8 @@
 		aspect-ratio: 1;
 		border-radius: 50%;
 		background:
-			radial-gradient(farthest-side, white 94%, #0000) top/8px 8px no-repeat,
-			conic-gradient(#0000 30%, white);
+			radial-gradient(farthest-side, var(--text-color-2) 94%, #0000) top/8px 8px no-repeat,
+			conic-gradient(#0000 30%, var(--text-color-2));
 		mask: radial-gradient(farthest-side, #0000 calc(100% - 8px), #000 0);
 		-webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 8px), #000 0);
 		animation: l13 1s infinite linear;

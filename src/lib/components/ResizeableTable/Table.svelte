@@ -202,9 +202,12 @@
 
 <style>
 	.table-container {
+		/* Contém os elementos absolutos das células; sem isso eles esticam a página */
+		position: relative;
 		height: 100%;
 		width: 100%;
-		overflow-x: auto;
+		min-height: 0;
+		overflow: auto;
 		border: 1px solid var(--borderColor);
 	}
 
@@ -212,6 +215,14 @@
 		border-collapse: separate;
 		border-spacing: 0;
 		table-layout: fixed;
+	}
+
+	/* Acima dos inputs das células, abaixo do botão da sidebar (z-index 10) */
+	thead {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		background-color: var(--bg-color);
 	}
 
 	th,

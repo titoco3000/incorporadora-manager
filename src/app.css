@@ -1,20 +1,40 @@
-body {
-	--bg-color: #171413;
-	--bg-color-2: #181615;
-	--bg-color-3: #1a1a1a;
-	--bg-color-4: #303030;
-	--bg-color-error-panel: #531818;
+/* Follows the system by default; data-theme (ThemeButton.svelte) forces one.
+   Every color is light-dark(<light>, <dark>), resolved from color-scheme. */
+:root {
+	color-scheme: light dark;
 
-	--text-color-1: #aaa7a5;
-	--text-color-2: #ffffff;
-	--text-color-error-panel: #ffffff;
-	--error-text-color-1: #ef4444;
+	--bg-color: light-dark(#f7f6f5, #171413);
+	--bg-color-2: light-dark(#ffffff, #181615);
+	--bg-color-3: light-dark(#ffffff, #1a1a1a);
+	--bg-color-4: light-dark(#e4e2e0, #303030);
+	--bg-color-error-panel: light-dark(#fee2e2, #531818);
+	--bg-color-success-panel: light-dark(#dcfce7, #134b24);
 
-	--border-color-1: #2a2a2a;
-	--border-color-2: #555555;
+	--text-color-1: light-dark(#57534e, #aaa7a5);
+	--text-color-2: light-dark(#1c1917, #ffffff);
+	--text-color-error-panel: light-dark(#991b1b, #ffffff);
+	--error-text-color-1: light-dark(#dc2626, #ef4444);
+
+	--success-color: light-dark(#15803d, #4ade80);
+	--info-color: light-dark(#1d4ed8, #60a5fa);
+	--danger-color: light-dark(#b91c1c, #f87171);
+	--focus-color: light-dark(#2563eb, yellow);
+
+	--border-color-1: light-dark(#dedbd8, #2a2a2a);
+	--border-color-2: light-dark(#b8b4b0, #555555);
 
 	--border-radius: 10px;
+}
 
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+
+body {
 	background-color: var(--bg-color);
 	margin: 0;
 	overflow: clip auto;
@@ -67,5 +87,5 @@ h5 {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-	background: #555;
+	background: var(--border-color-2);
 }

@@ -6,7 +6,8 @@
 	}
 
 	let {
-		colors = ['red', 'blue'],
+		// Lighter bars in the light theme: the labels on top of them are dark
+		colors = ['light-dark(#fca5a5, red)', 'light-dark(#93c5fd, blue)'],
 		data = [],
 		valueTransformFunc
 	} = $props<{
@@ -115,7 +116,7 @@
 	}
 	.main-label {
 		text-align: center;
-		color: white;
+		color: var(--text-color-2);
 		font-weight: bold;
 	}
 	.right-label {
@@ -125,7 +126,7 @@
 	.divider {
 		height: 100%;
 		width: 2px;
-		background-color: rgb(69, 69, 69);
+		background-color: var(--border-color-2);
 	}
 
 	.sided-bar-container {
@@ -163,7 +164,7 @@
 	}
 	.row:hover .label > * {
 		font-size: 1.2em;
-		color: white;
+		color: var(--text-color-2);
 	}
 	.row:hover .sided-bar {
 		transform: scaleY(1.1);

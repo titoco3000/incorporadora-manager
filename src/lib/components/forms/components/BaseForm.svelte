@@ -141,7 +141,7 @@
 	}
 
 	.feedback.success {
-		background-color: #134b24;
+		background-color: var(--bg-color-success-panel);
 	}
 
 	.feedback.error {

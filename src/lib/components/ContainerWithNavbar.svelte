@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { request } from '$lib/api';
 	import { invalidateAll } from '$app/navigation';
 	import ContainerWithMenu from './ContainerWithMenu.svelte';
 	import type { Snippet } from 'svelte';
@@ -23,14 +24,14 @@
 
 	import PageButton from './PageButton.svelte';
 	import CompanyHeader from './CompanyHeader.svelte';
+	import ThemeButton from './ThemeButton.svelte';
 
 	let { children } = $props<{
 		children?: Snippet;
 	}>();
 
 	async function handleLogout() {
-		await fetch('/api/auth/logout', { method: 'POST' });
-		localStorage.removeItem('token');
+		await request('/api/auth/logout', 'POST');
 		await invalidateAll();
 	}
 </script>
@@ -85,12 +86,13 @@
 
 		<div class="spacer"></div>
 
-		<SidebarItem isOpen={true} label="">
+		<div class="session">
+			<ThemeButton />
 			<button class="logout-button" onclick={handleLogout}>
 				<LogOut size={18} />
 				Sair
 			</button>
-		</SidebarItem>
+		</div>
 	{/snippet}
 	{@render children?.()}
 </ContainerWithMenu>
@@ -103,6 +105,11 @@
 	}
 	.spacer {
 		flex: 1;
+	}
+	.session {
+		display: flex;
+		flex-direction: column;
+		padding: 1rem;
 	}
 	.logout-button {
 		display: flex;

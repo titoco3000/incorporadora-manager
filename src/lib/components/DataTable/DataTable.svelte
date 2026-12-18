@@ -183,21 +183,30 @@
 	]);
 </script>
 
-{#if tableError}
-	<p class="table-error">{tableError}</p>
-{/if}
+<div class="data-table">
+	{#if tableError}
+		<p class="table-error">{tableError}</p>
+	{/if}
 
-<Table
-	id={type}
-	columns={activeColumns}
-	data={rows}
-	rowKey="id"
-	onChange={handleEdit}
-	borderColor="var(--border-color-2)"
-/>
+	<Table
+		id={type}
+		columns={activeColumns}
+		data={rows}
+		rowKey="id"
+		onChange={handleEdit}
+		borderColor="var(--border-color-2)"
+	/>
+</div>
 
 <style>
+	.data-table {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		min-height: 0;
+	}
 	.table-error {
+		flex-shrink: 0;
 		padding: 0.6rem 0.875rem;
 		margin-bottom: 0.5rem;
 		border-radius: 0.375rem;

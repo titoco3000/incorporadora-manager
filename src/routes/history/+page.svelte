@@ -243,8 +243,8 @@
 		z-index: 1;
 	}
 	.marker-undone {
-		background: var(--success-bg, #1a3a2a);
-		border-color: var(--success-color, #4ade80);
+		background: var(--bg-color-success-panel);
+		border-color: var(--success-color);
 	}
 	.dot {
 		width: 10px;
@@ -252,13 +252,13 @@
 		border-radius: 50%;
 	}
 	.dot-create {
-		background: #4ade80;
+		background: var(--success-color);
 	}
 	.dot-update {
-		background: #60a5fa;
+		background: var(--info-color);
 	}
 	.dot-delete {
-		background: #f87171;
+		background: var(--danger-color);
 	}
 	.card {
 		flex: 1;
@@ -286,15 +286,15 @@
 	}
 	.action-create {
 		background: rgba(74, 222, 128, 0.15);
-		color: #4ade80;
+		color: var(--success-color);
 	}
 	.action-update {
 		background: rgba(96, 165, 250, 0.15);
-		color: #60a5fa;
+		color: var(--info-color);
 	}
 	.action-delete {
 		background: rgba(248, 113, 113, 0.15);
-		color: #f87171;
+		color: var(--danger-color);
 	}
 	.table-name {
 		font-size: 0.8rem;
@@ -340,7 +340,7 @@
 	}
 	.undo-btn:hover:not(:disabled) {
 		background: var(--bg-color-4);
-		border-color: #60a5fa;
+		border-color: var(--info-color);
 	}
 	.undo-btn:disabled {
 		opacity: 0.5;
@@ -351,7 +351,7 @@
 		align-items: center;
 		gap: 0.35rem;
 		font-size: 0.8rem;
-		color: #4ade80;
+		color: var(--success-color);
 	}
 	.pagination {
 		display: flex;
@@ -377,7 +377,7 @@
 	}
 	.page-btn:hover:not(:disabled) {
 		background: var(--bg-color-4);
-		border-color: #60a5fa;
+		border-color: var(--info-color);
 	}
 	.page-btn:disabled {
 		opacity: 0.4;
