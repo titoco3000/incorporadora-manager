@@ -17,13 +17,14 @@
 	</div>
 	<ul>
 		{#each rows as row (row.name)}
-			{@const result = row.income - row.expense}
 			<li>
 				<a href={row.href}>
+					<span class="value" aria-label="Despesas: {formatMoney(row.expense)}">
+						{formatMoney(row.expense)}
+					</span>
 					<strong>{row.name}</strong>
-					<span class="result">
-						{result >= 0 ? 'Sobrou' : 'Faltou'}
-						{formatMoney(Math.abs(result))}
+					<span class="value right" aria-label="Entradas: {formatMoney(row.income)}">
+						{formatMoney(row.income)}
 					</span>
 					<span class="bars" aria-hidden="true">
 						<span class="side left">
@@ -32,12 +33,6 @@
 						<span class="side">
 							<span class="bar income" style="width: {scale(row.income) * 100}%"></span>
 						</span>
-					</span>
-					<span class="value" aria-label="Despesas: {formatMoney(row.expense)}">
-						{formatMoney(row.expense)}
-					</span>
-					<span class="value right" aria-label="Entradas: {formatMoney(row.income)}">
-						{formatMoney(row.income)}
 					</span>
 				</a>
 			</li>
@@ -51,7 +46,7 @@
 	.sides {
 		display: flex;
 		justify-content: space-between;
-		padding: 0 0.5rem;
+		padding: 0 0.5rem 0.3rem;
 	}
 	.sides span {
 		display: flex;
@@ -69,31 +64,25 @@
 	}
 	a {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 0.2rem 1rem;
-		padding: 0.7rem 0.5rem;
+		grid-template-columns: 1fr minmax(0, auto) 1fr;
+		align-items: end;
+		gap: 0.2rem 0.6rem;
+		padding: 0.3rem 0.5rem;
 		border-radius: 0.375rem;
 		text-decoration: none;
 	}
 	a:hover {
 		background: var(--bg-color-4);
 	}
-	strong,
-	.result,
-	.bars {
-		grid-column: 1 / -1;
-		text-align: center;
-	}
 	strong {
+		text-align: center;
 		color: var(--text-color-2);
 		overflow-wrap: anywhere;
 	}
-	.result {
-		font-size: 0.9rem;
-	}
 	.bars {
+		grid-column: 1 / -1;
 		display: flex;
-		height: 26px;
+		height: 18px;
 		border-radius: 4px;
 		background: color-mix(in srgb, var(--text-color-1) 7%, transparent);
 	}
@@ -138,5 +127,15 @@
 	}
 	.right {
 		text-align: right;
+	}
+	/* No room for the name between the values */
+	@media (max-width: 700px) {
+		a {
+			grid-template-columns: 1fr 1fr;
+		}
+		strong {
+			grid-column: 1 / -1;
+			order: -1;
+		}
 	}
 </style>
