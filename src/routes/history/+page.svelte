@@ -1,8 +1,12 @@
 <script lang="ts">
 	import { api } from '$lib/api';
+	import { describeEntry } from '$lib/history';
+	import { emptyLookups, loadLookups } from '$lib/tables';
+	import { showToast } from '$lib/toast.svelte';
 	import { ChevronLeft, ChevronRight, Clock, RotateCcw, Check } from 'lucide-svelte';
 
 	let data = $state<Awaited<ReturnType<typeof api.history.get>> | null>(null);
+	let lookups = $state.raw(emptyLookups());
 	let loading = $state(true);
 	let error = $state('');
 	let undoingId = $state<number | null>(null);
@@ -18,7 +22,7 @@
 		loading = true;
 		error = '';
 		try {
-			data = await api.history.get(page, limit);
+			[data, lookups] = await Promise.all([api.history.get(page, limit), loadLookups()]);
 		} catch (e: unknown) {
 			error = (e as Error).message;
 		} finally {
@@ -27,16 +31,7 @@
 	}
 
 	async function handleUndo(id: number) {
-		const entry = entries.find((e) => e.id === id);
-		const isRedo = entry?.undoneAt;
-		if (
-			!confirm(
-				isRedo
-					? 'Tem certeza que deseja refazer esta ação?'
-					: 'Tem certeza que deseja desfazer esta ação?'
-			)
-		)
-			return;
+		const isRedo = entries.find((e) => e.id === id)?.undoneAt;
 		if (isRedo) {
 			redoingId = id;
 		} else {
@@ -44,25 +39,13 @@
 		}
 		try {
 			await api.history.undo(id);
+			showToast(isRedo ? 'Refeito.' : 'Desfeito.');
 			await loadHistory();
 		} catch (e) {
-			alert('Erro ao ' + (isRedo ? 'refazer' : 'desfazer') + ': ' + (e as Error).message);
+			showToast((e as Error).message, { type: 'error' });
 		} finally {
 			undoingId = null;
 			redoingId = null;
-		}
-	}
-
-	function actionLabel(action: string) {
-		switch (action) {
-			case 'CREATE':
-				return 'Criação';
-			case 'UPDATE':
-				return 'Edição';
-			case 'DELETE':
-				return 'Remoção';
-			default:
-				return action;
 		}
 	}
 
@@ -102,6 +85,7 @@
 	{:else}
 		<div class="timeline">
 			{#each entries as entry (entry.id)}
+				{@const text = describeEntry(entry, lookups)}
 				<div class="entry" class:undone={!!entry.undoneAt}>
 					<div class="timeline-marker" class:marker-undone={!!entry.undoneAt}>
 						{#if entry.undoneAt}
@@ -116,14 +100,13 @@
 					</div>
 					<div class="card">
 						<div class="card-header">
-							<span class="action-badge {actionClass(entry.action)}">
-								{actionLabel(entry.action)}
-							</span>
-							<span class="table-name">{entry.tableName}</span>
+							<strong class={actionClass(entry.action)}>{text.title}</strong>
 							<span class="timestamp">{formatDate(entry.createdAt)}</span>
 						</div>
 						<div class="card-body">
-							<p class="description">{entry.description}</p>
+							{#each text.lines as line (line)}
+								<p class="description">{line}</p>
+							{/each}
 							<p class="user">
 								<Clock size={12} />
 								{entry.userName ?? entry.userEmail}
@@ -277,43 +260,26 @@
 		margin-bottom: 0.5rem;
 		flex-wrap: wrap;
 	}
-	.action-badge {
-		font-size: 0.75rem;
-		font-weight: 600;
-		padding: 0.15rem 0.5rem;
-		border-radius: 0.25rem;
-		text-transform: uppercase;
-	}
 	.action-create {
-		background: rgba(74, 222, 128, 0.15);
 		color: var(--success-color);
 	}
 	.action-update {
-		background: rgba(96, 165, 250, 0.15);
 		color: var(--info-color);
 	}
 	.action-delete {
-		background: rgba(248, 113, 113, 0.15);
 		color: var(--danger-color);
-	}
-	.table-name {
-		font-size: 0.8rem;
-		color: var(--text-color-2);
-		background: var(--bg-color-3);
-		padding: 0.1rem 0.4rem;
-		border-radius: 0.25rem;
 	}
 	.timestamp {
 		margin-left: auto;
-		font-size: 0.75rem;
+		font-size: 0.9rem;
 		color: var(--text-color-2);
 	}
 	.description {
-		font-size: 0.95rem;
+		font-size: 1rem;
 		margin: 0 0 0.25rem 0;
 	}
 	.user {
-		font-size: 0.8rem;
+		font-size: 0.9rem;
 		color: var(--text-color-2);
 		margin: 0;
 		display: flex;
@@ -329,13 +295,14 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
+		min-height: 44px;
 		padding: 0.35rem 0.75rem;
 		border: 1px solid var(--border-color-1);
 		border-radius: 0.375rem;
 		background: var(--bg-color-3);
 		color: var(--text-color-1);
 		cursor: pointer;
-		font-size: 0.85rem;
+		font-size: 1rem;
 		transition: background 0.15s;
 	}
 	.undo-btn:hover:not(:disabled) {
@@ -350,7 +317,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
-		font-size: 0.8rem;
+		font-size: 0.9rem;
 		color: var(--success-color);
 	}
 	.pagination {
@@ -372,7 +339,7 @@
 		background: var(--bg-color-3);
 		color: var(--text-color-1);
 		cursor: pointer;
-		font-size: 0.85rem;
+		font-size: 1rem;
 		transition: background 0.15s;
 	}
 	.page-btn:hover:not(:disabled) {
@@ -384,7 +351,7 @@
 		cursor: not-allowed;
 	}
 	.page-info {
-		font-size: 0.85rem;
+		font-size: 1rem;
 		color: var(--text-color-2);
 	}
 </style>

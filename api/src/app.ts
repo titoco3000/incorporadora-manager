@@ -91,7 +91,9 @@ app.route(
 			create: (r) => `Contrato #${r.id} criado`,
 			update: (r) => `Contrato #${r.id} atualizado`,
 			delete: (r) => `Contrato #${r.id} removido`
-		}
+		},
+		filters: (q) =>
+			q('companyId') ? [eq(schema.contract.companyId, parseInt(q('companyId')!))] : []
 	})
 );
 app.route(

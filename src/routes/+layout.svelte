@@ -32,8 +32,8 @@
 
 <style>
 	main {
-		width: 100vw;
-		height: 100svh;
+		width: 100%;
+		height: 100dvh;
 		display: flex;
 		flex-direction: column;
 	}

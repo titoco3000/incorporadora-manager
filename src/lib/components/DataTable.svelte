@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { afterNavigate, replaceState } from '$app/navigation';
+	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { formatDate, periods, today } from '$lib/dates';
 	import { formatMoney, normalize } from '$lib/format';
@@ -26,6 +26,7 @@
 	} from '$lib/tables';
 	import { ArrowDown, ArrowUp, Download, Plus, Search, X } from 'lucide-svelte';
 	import { untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import ColumnFilter from './ColumnFilter.svelte';
 	import RecordDialog from './RecordDialog.svelte';
 
@@ -178,14 +179,17 @@
 		}
 	}
 	let widths = $state(savedWidths());
-	const widthOf = (column: Column) => widths[column.key] ?? column.width;
+	// Widths are for the normal text size and grow with it, so values are never cut short
+	const scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 17;
+	const widthOf = (column: Column) => (widths[column.key] ?? column.width) * scale;
 	const tableWidth = $derived(columns.reduce((sum, c) => sum + widthOf(c), 0));
 
 	function startResize(e: PointerEvent, column: Column) {
 		const handle = e.currentTarget as HTMLElement;
 		const start = e.clientX - widthOf(column);
 		handle.setPointerCapture(e.pointerId);
-		handle.onpointermove = (move) => (widths[column.key] = Math.max(80, move.clientX - start));
+		handle.onpointermove = (move) =>
+			(widths[column.key] = Math.max(80, (move.clientX - start) / scale));
 		handle.onlostpointercapture = () => {
 			handle.onpointermove = null;
 			try {
@@ -196,13 +200,34 @@
 		};
 	}
 
+	// --- Phones: one card per row ---
+	const narrow = new MediaQuery('max-width: 700px');
+	const cardTitle = columns.find((c) => c.key === 'name' || c.key === 'companyId')!;
+	const cardValue = columns.find((c) => c.type === 'value');
+	const cardText = (row: Row) =>
+		columns
+			.filter((c) => c !== cardTitle && c !== cardValue)
+			.filter((c) => c.type !== 'bool' || row[c.key])
+			.map((c) => (c.type === 'bool' ? c.label : cellText(c, row, lookups)))
+			.filter(Boolean)
+			.join(' · ');
+
+	const companyTabs = [
+		{ type: 'company', label: 'Todas' },
+		{ type: 'supplier', label: 'Fornecedores' },
+		{ type: 'client', label: 'Clientes' },
+		{ type: 'contact', label: 'Contatos' }
+	];
+
 	// --- Editing ---
 	let editing = $state.raw<Row | null>(null);
 
 	function openRow(row: Row) {
 		// Selecting text to copy is not a click on the row
 		if (window.getSelection()?.toString()) return;
-		editing = row;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		if (config.detail) goto(config.detail(row));
+		else editing = row;
 	}
 
 	function toggleSort(key: string) {
@@ -224,6 +249,17 @@
 			{/each}
 		</div>
 	</header>
+
+	{#if companyTabs.some((t) => t.type === type)}
+		<nav aria-label="Empresas">
+			{#each companyTabs as tab (tab.type)}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+				<a href="/table/{tab.type}" aria-current={tab.type === type ? 'page' : undefined}>
+					{tab.label}
+				</a>
+			{/each}
+		</nav>
+	{/if}
 
 	<div class="tools">
 		<label class="search">
@@ -266,72 +302,101 @@
 		{/if}
 	</div>
 
+	{#snippet columnFilter(column: Column, showLabel: boolean)}
+		<ColumnFilter
+			{column}
+			{showLabel}
+			rows={searched.filter((row) => passes(row, column.key))}
+			{lookups}
+			filter={filters[column.key]}
+			{sort}
+			onfilter={(filter) => setFilter(column.key, filter)}
+			onsort={(direction) => (sort = { key: column.key, direction })}
+		/>
+	{/snippet}
+
+	{#if narrow.current}
+		<div class="filters" role="group" aria-label="Filtrar e ordenar">
+			{#each columns as column (column.key)}
+				{@render columnFilter(column, true)}
+			{/each}
+		</div>
+	{/if}
+
 	<div class="scroll">
-		<table style="width: {tableWidth}px">
-			<thead>
-				<tr>
-					{#each columns as column (column.key)}
-						<th
-							style="width: {widthOf(column)}px"
-							aria-sort={sort.key !== column.key
-								? undefined
-								: sort.direction === 'asc'
-									? 'ascending'
-									: 'descending'}
-						>
-							<div class="head">
-								<button
-									class="sort"
-									onclick={() => toggleSort(column.key)}
-									title="Ordenar por {column.label}"
-								>
-									<span>{column.label}</span>
-									{#if sort.key === column.key}
-										{#if sort.direction === 'asc'}
-											<ArrowUp size={16} />
-										{:else}
-											<ArrowDown size={16} />
-										{/if}
-									{/if}
-								</button>
-								<ColumnFilter
-									{column}
-									rows={searched.filter((row) => passes(row, column.key))}
-									{lookups}
-									filter={filters[column.key]}
-									{sort}
-									onfilter={(filter) => setFilter(column.key, filter)}
-									onsort={(direction) => (sort = { key: column.key, direction })}
-								/>
-							</div>
-							<!-- Mouse only: the width does not hide anything from the keyboard -->
-							<div
-								class="resizer"
-								role="presentation"
-								onpointerdown={(e) => startResize(e, column)}
-							></div>
-						</th>
-					{/each}
-				</tr>
-			</thead>
-			<tbody>
+		{#if narrow.current}
+			<ul>
 				{#each visible.slice(0, limit) as row (row.id)}
-					<!-- The button in the first cell does the same for the keyboard -->
-					<tr onclick={() => openRow(row)}>
-						{#each columns as column, i (column.key)}
-							{@const text = cellText(column, row, lookups)}
-							<td class:number={column.type === 'value'} title={text}>
-								{#if i === 0}
-									<button class="open" aria-label="Abrir {config.singular} {text}">{text}</button>
-								{:else}
-									{text}
-								{/if}
-							</td>
+					<li>
+						<button class="card" onclick={() => openRow(row)}>
+							<span class="line">
+								<strong>{cellText(cardTitle, row, lookups)}</strong>
+								{#if cardValue}<strong>{cellText(cardValue, row, lookups)}</strong>{/if}
+							</span>
+							{cardText(row)}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<table style="width: {tableWidth}px">
+				<thead>
+					<tr>
+						{#each columns as column (column.key)}
+							<th
+								style="width: {widthOf(column)}px"
+								aria-sort={sort.key !== column.key
+									? undefined
+									: sort.direction === 'asc'
+										? 'ascending'
+										: 'descending'}
+							>
+								<div class="head">
+									<button
+										class="sort"
+										onclick={() => toggleSort(column.key)}
+										title="Ordenar por {column.label}"
+									>
+										<span>{column.label}</span>
+										{#if sort.key === column.key}
+											{#if sort.direction === 'asc'}
+												<ArrowUp size={16} />
+											{:else}
+												<ArrowDown size={16} />
+											{/if}
+										{/if}
+									</button>
+									{@render columnFilter(column, false)}
+								</div>
+								<!-- Mouse only: the width does not hide anything from the keyboard -->
+								<div
+									class="resizer"
+									role="presentation"
+									onpointerdown={(e) => startResize(e, column)}
+								></div>
+							</th>
 						{/each}
 					</tr>
-				{/each}
-			</tbody>
-		</table>
+				</thead>
+				<tbody>
+					{#each visible.slice(0, limit) as row (row.id)}
+						<!-- The button in the first cell does the same for the keyboard -->
+						<tr onclick={() => openRow(row)}>
+							{#each columns as column, i (column.key)}
+								{@const text = cellText(column, row, lookups)}
+								<td class:number={column.type === 'value'} title={text}>
+									{#if i === 0}
+										<button class="open" aria-label="Abrir {config.singular} {text}">{text}</button>
+									{:else}
+										{text}
+									{/if}
+								</td>
+							{/each}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/if}
 		{#if limit < visible.length}
 			{#key limit}<div {@attach loadMore}></div>{/key}
 		{/if}
@@ -534,8 +599,88 @@
 	footer span:first-child {
 		margin-right: auto;
 	}
+	nav {
+		display: flex;
+		gap: 0.25rem;
+		overflow-x: auto;
+		border-bottom: 2px solid var(--border-color-1);
+	}
+	nav a {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 1rem;
+		border-radius: 0.375rem 0.375rem 0 0;
+		text-decoration: none;
+	}
+	nav a:hover {
+		background: var(--bg-color-4);
+	}
+	nav a[aria-current] {
+		box-shadow: inset 0 -3px 0 var(--info-color);
+		color: var(--text-color-2);
+		font-weight: 700;
+	}
 	footer strong {
 		color: var(--text-color-2);
 		font-size: 1.1rem;
+	}
+
+	.filters {
+		display: flex;
+		flex-shrink: 0;
+		gap: 0.5rem;
+		overflow-x: auto;
+	}
+	ul {
+		padding: 0;
+		list-style: none;
+	}
+	li + li {
+		border-top: 1px solid var(--border-color-1);
+	}
+	.card {
+		display: block;
+		width: 100%;
+		padding: 0.75rem 1rem;
+		border: none;
+		text-align: left;
+		overflow-wrap: anywhere;
+	}
+	.card .line {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 0.2rem;
+	}
+	.card strong {
+		color: var(--text-color-2);
+	}
+	.card strong + strong {
+		white-space: nowrap;
+	}
+	@media (max-width: 700px) {
+		/* The whole page scrolls; only the totals stay in view */
+		.page {
+			height: auto;
+			min-height: 100%;
+			padding: 1rem 1rem 0;
+		}
+		.search {
+			flex-basis: 100%;
+		}
+		.scroll {
+			flex: none;
+			min-height: 0;
+			overflow: visible;
+		}
+		footer {
+			position: sticky;
+			bottom: 0;
+			margin-top: auto;
+			gap: 0 1.5rem;
+			padding: 0.5rem 1rem;
+			border-radius: 0.375rem 0.375rem 0 0;
+		}
 	}
 </style>

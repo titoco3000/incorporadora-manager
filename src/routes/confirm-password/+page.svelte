@@ -108,14 +108,14 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1rem;
-		min-width: 320px;
+		width: min(24rem, calc(100vw - 2rem));
 	}
 	h2 {
 		margin: 0;
 	}
 	.subtitle {
 		color: var(--text-color-1);
-		font-size: 0.875rem;
+		font-size: 1rem;
 		margin: 0;
 	}
 	.field {
@@ -124,7 +124,7 @@
 		gap: 0.4rem;
 	}
 	.field label {
-		font-size: 0.875rem;
+		font-size: 1rem;
 		font-weight: 500;
 		color: var(--text-color-2);
 	}
@@ -134,7 +134,7 @@
 		border-radius: 0.375rem;
 		background: var(--bg-color-3);
 		color: var(--text-color-1);
-		font-size: 0.9rem;
+		font-size: 1rem;
 	}
 	.field input:disabled {
 		opacity: 0.6;
@@ -148,10 +148,10 @@
 		padding: 0.7rem;
 		border-radius: 0.375rem;
 		border: none;
-		background: #3b82f6;
+		background: var(--primary-color);
 		color: #fff;
 		font-weight: 600;
-		font-size: 0.95rem;
+		font-size: 1rem;
 		cursor: pointer;
 		margin-top: 0.5rem;
 	}
@@ -164,6 +164,6 @@
 		color: var(--text-color-error-panel);
 		padding: 0.6rem;
 		border-radius: 0.375rem;
-		font-size: 0.85rem;
+		font-size: 1rem;
 	}
 </style>

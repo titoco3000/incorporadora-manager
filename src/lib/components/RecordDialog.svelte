@@ -8,7 +8,17 @@
 	import FormInput from './forms/components/FormInput.svelte';
 
 	// Edits one record. Nothing is saved until "Salvar". Mounted only while open.
-	let { type, row, onclose }: { type: TableType; row: Row; onclose: () => void } = $props();
+	let {
+		type,
+		row,
+		onclose,
+		ondelete = invalidateAll
+	}: {
+		type: TableType;
+		row: Row;
+		onclose: () => void;
+		ondelete?: () => Promise<void>; // where to go when the page of this record is gone
+	} = $props();
 
 	const config = $derived(tables[type]);
 	const columns = $derived(config.columns.filter((c) => !c.readonly));
@@ -44,7 +54,11 @@
 		return changed;
 	}
 
-	async function run(action: () => Promise<{ historyId?: number }>, message: string) {
+	async function run(
+		action: () => Promise<{ historyId?: number }>,
+		message: string,
+		after = invalidateAll
+	) {
 		if (busy) return;
 		busy = true;
 		error = '';
@@ -52,7 +66,7 @@
 			const { historyId } = await action();
 			onclose();
 			showToast(message, { historyId });
-			await invalidateAll();
+			await after();
 		} catch (e) {
 			error = (e as Error).message || 'Não foi possível salvar. Tente de novo.';
 		} finally {
@@ -67,7 +81,7 @@
 		run(() => config.api.patch(row.id, changed), 'Alteração salva.');
 	}
 
-	const remove = () => run(() => config.api.delete(row.id), 'Registro excluído.');
+	const remove = () => run(() => config.api.delete(row.id), 'Registro excluído.', ondelete);
 </script>
 
 <dialog {@attach (node) => node.showModal()} {onclose} aria-labelledby="record-title">
@@ -83,6 +97,10 @@
 				<FormInput field={field(column)} bind:value={draft[column.key]} />
 			{/each}
 		</div>
+		{#if row.companyId}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+			<a class="company" href="/company/{row.companyId}" onclick={onclose}>Ver ficha da empresa</a>
+		{/if}
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		<footer>
 			<button type="button" class="btn btn-danger" disabled={busy} onclick={remove}>
@@ -132,6 +150,11 @@
 		flex-wrap: wrap;
 		gap: 1rem;
 		container-type: inline-size;
+	}
+	.company {
+		display: inline-block;
+		margin-top: 1rem;
+		color: var(--info-color);
 	}
 	.error {
 		padding: 0.75rem;

@@ -4,50 +4,42 @@
 
 	let {
 		href,
-		icon,
-		size = 14,
+		icon: Icon,
+		match = [],
 		children
-	} = $props<{
+	}: {
 		href: string;
-		icon?: Component<any> | ComponentType;
-		size?: number;
-		children?: Snippet;
-	}>();
+		icon: Component<any> | ComponentType;
+		match?: string[]; // other addresses that belong to this item
+		children: Snippet;
+	} = $props();
+
+	const path = $derived(page.url.pathname);
+	const current = $derived(path === href || match.some((m) => path.startsWith(m)));
 </script>
 
-<a {href} class:current={page.url.pathname === href} style={`font-size: ${size}px`}>
-	<div class="icon">
-		{#if icon}
-			{@const Renderer = icon}
-			<Renderer size={size * 1.5} />
-		{/if}
-	</div>
-	<main>
-		{@render children?.()}
-	</main>
+<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+<a {href} aria-current={current ? 'page' : undefined}>
+	<Icon size={22} />
+	{@render children()}
 </a>
 
 <style>
 	a {
 		display: flex;
-		cursor: pointer;
 		align-items: center;
-		transition: color 0.3s;
-		gap: 5px;
-		padding: 5px 0;
+		gap: 0.75rem;
+		min-height: 46px;
+		padding: 0.5rem 0.75rem;
+		border-radius: 0.375rem;
 		text-decoration: none;
 	}
-	a:not(.current):hover {
+	a:hover {
+		background: var(--bg-color-4);
+	}
+	a[aria-current] {
+		background: var(--bg-color-4);
 		color: var(--text-color-2);
-	}
-	.icon {
-		flex-shrink: 0;
-	}
-	main {
-		flex-grow: 1;
-	}
-	.current {
-		cursor: default;
-		font-weight: bold;
+		font-weight: 700;
 	}
 </style>

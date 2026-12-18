@@ -37,6 +37,7 @@ export interface TableConfig {
 	columns: Column[];
 	sort: Sort;
 	create: { label: string; href: string }[];
+	detail?: (row: Row) => string; // page a row opens, instead of the edit window
 	api: {
 		patch: (id: number, data: any) => Promise<any>;
 		delete: (id: number) => Promise<any>;
@@ -60,12 +61,13 @@ const usualType: Column = {
 	key: 'transactionTypeId',
 	label: 'Tipo mais recente',
 	type: 'transactionType',
-	width: 190
+	width: 220
 };
-const isSupplier: Column = { key: 'isSupplier', label: 'Fornecedor', type: 'bool', width: 150 };
-const isClient: Column = { key: 'isClient', label: 'Cliente', type: 'bool', width: 130 };
+const isSupplier: Column = { key: 'isSupplier', label: 'Fornecedor', type: 'bool', width: 170 };
+const isClient: Column = { key: 'isClient', label: 'Cliente', type: 'bool', width: 140 };
 
 const byName: Sort = { key: 'name', direction: 'asc' };
+const detail = (row: Row) => `/company/${row.id}`;
 const newSupplier = { label: 'Novo fornecedor', href: '/form/supplier' };
 const newClient = { label: 'Novo cliente', href: '/form/client' };
 
@@ -81,7 +83,7 @@ export const tables: Record<TableType, TableConfig> = {
 			{ key: 'date', label: 'Data', type: 'date', width: 130, required: true },
 			{ key: 'companyId', label: 'Empresa', type: 'company', width: 230, required: true },
 			{ key: 'value', label: 'Valor', type: 'value', width: 150, required: true },
-			{ key: 'kind', label: 'Movimento', type: 'kind', width: 150, readonly: true },
+			{ key: 'kind', label: 'Movimento', type: 'kind', width: 170, readonly: true },
 			{
 				key: 'transactionTypeId',
 				label: 'Tipo',
@@ -100,6 +102,7 @@ export const tables: Record<TableType, TableConfig> = {
 		sort: byName,
 		create: [newSupplier, newClient],
 		api: api.companies,
+		detail,
 		columns: [name, isSupplier, isClient, cnpj, usualType, hqAddress, stateId, municipalityId, obs]
 	},
 	supplier: {
@@ -108,6 +111,7 @@ export const tables: Record<TableType, TableConfig> = {
 		sort: byName,
 		create: [newSupplier],
 		api: api.suppliers,
+		detail,
 		columns: [name, cnpj, usualType, isClient, obs]
 	},
 	client: {
@@ -116,6 +120,7 @@ export const tables: Record<TableType, TableConfig> = {
 		sort: byName,
 		create: [newClient],
 		api: api.clients,
+		detail,
 		columns: [name, cnpj, hqAddress, stateId, municipalityId, isSupplier, obs]
 	},
 	contact: {

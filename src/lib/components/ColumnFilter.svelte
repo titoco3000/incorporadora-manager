@@ -11,6 +11,7 @@
 		type Row,
 		type Sort
 	} from '$lib/tables';
+	import { tick } from 'svelte';
 	import { ArrowDown, ArrowUp, Check, Filter as FilterIcon } from 'lucide-svelte';
 	import CustomInput from './CustomInput.svelte';
 
@@ -71,8 +72,10 @@
 		const rect = button.getBoundingClientRect();
 		const left = Math.min(rect.left, window.innerWidth - popover.offsetWidth - 8);
 		popover.style.left = `${Math.max(8, left)}px`;
-		popover.style.top = `${rect.bottom + 4}px`;
-		popover.style.maxHeight = `${window.innerHeight - rect.bottom - 16}px`;
+		// Below the button, or as low as it fits (phones)
+		popover.style.maxHeight = `${window.innerHeight - 16}px`;
+		const lowest = window.innerHeight - popover.offsetHeight - 8;
+		popover.style.top = `${Math.max(8, Math.min(rect.bottom + 4, lowest))}px`;
 	}
 </script>
 
@@ -100,7 +103,7 @@
 	ontoggle={(e) => {
 		open = e.newState === 'open';
 		query = '';
-		if (open) place();
+		if (open) tick().then(place);
 	}}
 >
 	{#if open}
@@ -179,6 +182,7 @@
 		border-radius: 0.375rem;
 	}
 	.trigger.labeled {
+		flex-shrink: 0;
 		min-height: 44px;
 		padding: 0.25rem 0.75rem;
 		border: 1px solid var(--border-color-2);
