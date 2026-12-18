@@ -188,14 +188,17 @@
 		<p class="table-error">{tableError}</p>
 	{/if}
 
-	<Table
-		id={type}
-		columns={activeColumns}
-		data={rows}
-		rowKey="id"
-		onChange={handleEdit}
-		borderColor="var(--border-color-2)"
-	/>
+	<!-- New table per type: ids and column keys repeat between types -->
+	{#key type}
+		<Table
+			id={type}
+			columns={activeColumns}
+			data={rows}
+			rowKey="id"
+			onChange={handleEdit}
+			borderColor="var(--border-color-2)"
+		/>
+	{/key}
 </div>
 
 <style>

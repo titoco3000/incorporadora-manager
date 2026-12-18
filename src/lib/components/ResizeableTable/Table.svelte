@@ -146,7 +146,7 @@
 	<table bind:this={tableRef} style="width: {tableWidth}px">
 		<thead>
 			<tr>
-				{#each activeColumns as col, index}
+				{#each activeColumns as col, index (col.key)}
 					<th style="width: {col.width}px">
 						<div class="header-content">
 							{#if col.sortCompareFn}
@@ -175,9 +175,10 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each sortedData as row}
+			<!-- Keyed: cells hold state, so one must never be reused for another row or column -->
+			{#each sortedData as row, index (rowKey ? row[rowKey] : index)}
 				<tr id={rowKey ? `row-${row[rowKey]}` : ''}>
-					{#each activeColumns as col}
+					{#each activeColumns as col (col.key)}
 						<td>
 							{#if col.renderer}
 								{@const Renderer = col.renderer}
