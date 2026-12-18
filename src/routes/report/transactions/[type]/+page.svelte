@@ -100,24 +100,39 @@
 	);
 </script>
 
-<div class="filters-bar" style="display: flex; gap: 1.5rem; min-height: 40px;">
-	{#each data.allowedFilters as filterKey}
-		{@const config = filterConfig[filterKey as FilterKey]}
-		{#if config}
-			<div style="flex: 1; max-width: 300px; padding: 0.5rem 0.75rem;">
-				<CustomInput
-					type={filterKey as CustomInputType}
-					bind:value={filters[filterKey as FilterKey]}
-					placeholder={config.placeholder}
-					style="border:1px solid var(--border-color-2); border-radius: var(--border-radius); padding: 0.5rem 0.75rem;"
-				/>
-			</div>
-		{/if}
-	{/each}
+<div class="report">
+	<div class="filters-bar" style="display: flex; gap: 1.5rem; min-height: 40px; flex-shrink: 0;">
+		{#each data.allowedFilters as filterKey}
+			{@const config = filterConfig[filterKey as FilterKey]}
+			{#if config}
+				<div style="flex: 1; max-width: 300px; padding: 0.5rem 0.75rem;">
+					<CustomInput
+						type={filterKey as CustomInputType}
+						bind:value={filters[filterKey as FilterKey]}
+						placeholder={config.placeholder}
+						style="border:1px solid var(--border-color-2); border-radius: var(--border-radius); padding: 0.5rem 0.75rem;"
+					/>
+				</div>
+			{/if}
+		{/each}
+	</div>
+
+	{#if data.summaryVariant}
+		<SummaryTable
+			rows={data.rows as any}
+			tableId={page.params.type}
+			variant={data.summaryVariant}
+		/>
+	{:else}
+		<DataTable type="transaction" rows={data.rows as any} {visibleColumns} />
+	{/if}
 </div>
 
-{#if data.summaryVariant}
-	<SummaryTable rows={data.rows as any} tableId={page.params.type} variant={data.summaryVariant} />
-{:else}
-	<DataTable type="transaction" rows={data.rows as any} {visibleColumns} />
-{/if}
+<style>
+	/* Só a tabela rola; os filtros ficam sempre visíveis */
+	.report {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+	}
+</style>
