@@ -56,7 +56,7 @@ app.post('/', async (c) => {
 				currency: 'BRL'
 			}).format(parseFloat(row.value));
 
-			await recordHistory(tx, {
+			const entry = await recordHistory(tx, {
 				userId,
 				action: 'CREATE',
 				tableName: 'transaction',
@@ -64,7 +64,7 @@ app.post('/', async (c) => {
 				changes: { after: row },
 				description: `${isExpense ? 'Despesa' : 'Receita'} de ${formattedValue} adicionada`
 			});
-			return row;
+			return { ...row, historyId: entry.id };
 		});
 		return c.json(created, 201);
 	} catch (error) {
@@ -101,7 +101,7 @@ app.patch('/', async (c) => {
 				}
 			}
 
-			await recordHistory(tx, {
+			const entry = await recordHistory(tx, {
 				userId,
 				action: 'UPDATE',
 				tableName: 'transaction',
@@ -109,7 +109,7 @@ app.patch('/', async (c) => {
 				changes: { before: old, after: row },
 				description: `Transação #${id} atualizada`
 			});
-			return row;
+			return { ...row, historyId: entry.id };
 		});
 		if (!updated) return c.json({ error: 'Transação não encontrada' }, 404);
 		return c.json(updated);
@@ -130,7 +130,7 @@ app.delete('/', async (c) => {
 		const deleted = await write(async (tx) => {
 			const [old] = await tx.delete(transaction).where(eq(transaction.id, id)).returning();
 			if (!old) return null;
-			await recordHistory(tx, {
+			const entry = await recordHistory(tx, {
 				userId,
 				action: 'DELETE',
 				tableName: 'transaction',
@@ -138,10 +138,10 @@ app.delete('/', async (c) => {
 				changes: { before: old },
 				description: `Transação #${id} removida`
 			});
-			return old;
+			return { ...old, historyId: entry.id };
 		});
 		if (!deleted) return c.json({ error: 'Transação não encontrada' }, 404);
-		return c.json({ success: true });
+		return c.json({ success: true, historyId: deleted.historyId });
 	} catch (error) {
 		console.error(error);
 		return c.json({ error: 'Não foi possível excluir a transação' }, 500);

@@ -17,3 +17,27 @@ export function formatDate(value: string | null | undefined): string {
 	const [y, m, d] = value.slice(0, 10).split('-');
 	return `${d}/${m}/${y}`;
 }
+
+export interface Period {
+	label: string;
+	from: DateString;
+	to: DateString;
+}
+
+// The shortcuts shown next to anything that has dates.
+export function periods(now = new Date()): Period[] {
+	const y = now.getFullYear();
+	const m = now.getMonth();
+	const range = (label: string, from: Date, to: Date): Period => ({
+		label,
+		from: toDateString(from),
+		to: toDateString(to)
+	});
+	return [
+		range('Este mês', new Date(y, m, 1), new Date(y, m + 1, 0)),
+		range('Mês passado', new Date(y, m - 1, 1), new Date(y, m, 0)),
+		range('Este ano', new Date(y, 0, 1), new Date(y, 11, 31)),
+		range('Ano passado', new Date(y - 1, 0, 1), new Date(y - 1, 11, 31)),
+		range('Últimos 12 meses', new Date(y, m - 11, 1), new Date(y, m + 1, 0))
+	];
+}

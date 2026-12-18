@@ -14,7 +14,6 @@
 		FileText,
 		Building2,
 		Pilcrow,
-		BarChart3,
 		TrendingUp,
 		TrendingDown,
 		Shield,
@@ -52,21 +51,6 @@
 			<PageButton href="/form/contract" icon={FileText}>Contrato</PageButton>
 			<PageButton href="/form/building" icon={Building2}>Imóvel</PageButton>
 			<PageButton href="/form/transaction-type" icon={Pilcrow}>Tipo de Transação</PageButton>
-		</SidebarItem>
-
-		<SidebarItem isOpen={true} label="Relatórios">
-			<PageButton href="/report/transactions/expenses-per-building" icon={Building2}>
-				Despesas de imóvel
-			</PageButton>
-			<PageButton href="/report/transactions/expenses-per-supplier" icon={Truck}>
-				Despesas de fornecedor
-			</PageButton>
-			<PageButton href="/report/transactions/expenses-per-type" icon={Pilcrow}>
-				Despesas de tipo
-			</PageButton>
-			<PageButton href="/report/transactions/totals-per-building" icon={BarChart3}>
-				Totais por imóvel
-			</PageButton>
 		</SidebarItem>
 
 		<SidebarItem isOpen={true} label="Planilhas">

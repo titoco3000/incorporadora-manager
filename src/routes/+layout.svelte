@@ -3,6 +3,7 @@
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import ContainerWithNavbar from '$lib/components/ContainerWithNavbar.svelte';
+	import Toasts from '$lib/components/Toasts.svelte';
 	import LoginScreen from '$lib/components/LoginScreen.svelte';
 
 	let { children, data } = $props();
@@ -27,6 +28,7 @@
 		<LoginScreen />
 	{/if}
 </main>
+<Toasts />
 
 <style>
 	main {

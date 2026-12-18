@@ -41,7 +41,7 @@ export function crud(opts: {
 			const body = await c.req.json();
 			const created = await write(async (tx) => {
 				const [row] = await tx.insert(table).values(body).returning();
-				await recordHistory(tx, {
+				const entry = await recordHistory(tx, {
 					userId,
 					action: 'CREATE',
 					tableName,
@@ -49,7 +49,7 @@ export function crud(opts: {
 					changes: { after: row },
 					description: describe.create(row)
 				});
-				return row;
+				return { ...row, historyId: entry.id };
 			});
 			return c.json(created, 201);
 		} catch (error) {
@@ -70,7 +70,7 @@ export function crud(opts: {
 				const [old] = await tx.select().from(table).where(eq(table.id, id));
 				if (!old) return null;
 				const [row] = await tx.update(table).set(data).where(eq(table.id, id)).returning();
-				await recordHistory(tx, {
+				const entry = await recordHistory(tx, {
 					userId,
 					action: 'UPDATE',
 					tableName,
@@ -78,7 +78,7 @@ export function crud(opts: {
 					changes: { before: old, after: row },
 					description: describe.update(row)
 				});
-				return row;
+				return { ...row, historyId: entry.id };
 			});
 			if (!updated) return c.json({ error: 'Registro não encontrado' }, 404);
 			return c.json(updated);
@@ -99,7 +99,7 @@ export function crud(opts: {
 			const deleted = await write(async (tx) => {
 				const [old] = await tx.delete(table).where(eq(table.id, id)).returning();
 				if (!old) return null;
-				await recordHistory(tx, {
+				const entry = await recordHistory(tx, {
 					userId,
 					action: 'DELETE',
 					tableName,
@@ -107,10 +107,10 @@ export function crud(opts: {
 					changes: { before: old },
 					description: describe.delete(old)
 				});
-				return old;
+				return { ...old, historyId: entry.id };
 			});
 			if (!deleted) return c.json({ error: 'Registro não encontrado' }, 404);
-			return c.json({ success: true });
+			return c.json({ success: true, historyId: deleted.historyId });
 		} catch (error) {
 			const message = getDbErrorMessage(error);
 			if (message) return c.json({ error: message }, 409);

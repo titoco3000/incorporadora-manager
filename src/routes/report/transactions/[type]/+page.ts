@@ -1,21 +1,20 @@
+// The old reports are now filters of the transactions table: keep saved links working.
+import { redirect } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
-import { load as get } from '$lib/api';
 
-export const load: PageLoad = async ({ params, url, parent }) => {
-	const { user } = await parent();
-	if (!user) {
-		return {
-			rows: [] as any[],
-			allowedFilters: [] as string[],
-			activeFilters: {} as Record<string, string>,
-			summaryVariant: null as 'single' | 'totals' | null
-		};
+const columns: Record<string, string> = {
+	building: 'buildingId',
+	supplier: 'companyId',
+	transactionType: 'transactionTypeId'
+};
+
+export const load: PageLoad = ({ params, url }) => {
+	if (params.type === 'totals-per-building') redirect(307, '/table/building');
+	const query = new URLSearchParams();
+	for (const [name, column] of Object.entries(columns)) {
+		const id = url.searchParams.get(name);
+		if (id) query.set(column, id);
 	}
-	const query = url.searchParams.size ? `?${url.searchParams}` : '';
-	return get<{
-		rows: any[];
-		allowedFilters: string[];
-		activeFilters: Record<string, string>;
-		summaryVariant: 'single' | 'totals' | null;
-	}>(`/api/report/transactions/${encodeURIComponent(params.type)}${query}`);
+	if (params.type !== 'expenses-per-type') query.set('kind', 'Despesa');
+	redirect(307, `/table/transaction?${query}`);
 };
