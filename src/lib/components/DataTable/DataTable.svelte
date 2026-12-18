@@ -158,6 +158,21 @@
 	}
 
 	// Filter columns by visibleColumns (if provided), then append the delete button
+	// Columns that hold ids sort by the name the user sees
+	let names = $state<Record<string, Map<number, string>>>({});
+	$effect(() => {
+		void rows;
+		const load = async (key: string, get: () => Promise<{ id: number; name: string }[]>) =>
+			(names[key] = new Map((await get()).map((r) => [r.id, r.name])));
+		load('companyId', api.companies.get);
+		load('buildingId', api.buildings.get);
+		load('transactionTypeId', api.transactionTypes.get);
+	});
+	const byName = (key: string) => (a: number, b: number) =>
+		strCompare(names[key]?.get(a), names[key]?.get(b));
+
+	const defaultSort: Record<string, string> = { transaction: 'date', contract: 'startDate' };
+
 	let tableError = $state<string | null>(null);
 	let errorTimeout: ReturnType<typeof setTimeout>;
 
@@ -168,9 +183,11 @@
 	}
 
 	let activeColumns = $derived([
-		...(baseColumnsDefs[type] || []).filter(
-			(col) => !visibleColumns || visibleColumns.length === 0 || visibleColumns.includes(col.key)
-		),
+		...(baseColumnsDefs[type] || [])
+			.filter(
+				(col) => !visibleColumns || visibleColumns.length === 0 || visibleColumns.includes(col.key)
+			)
+			.map((col) => (col.key in names ? { ...col, sortCompareFn: byName(col.key) as never } : col)),
 		...(allowDelete && allowEdit
 			? [
 					{
@@ -195,6 +212,8 @@
 			columns={activeColumns}
 			data={rows}
 			rowKey="id"
+			defaultSortKey={defaultSort[type] ?? 'name'}
+			defaultSortDirection={defaultSort[type] ? 'desc' : 'asc'}
 			onChange={handleEdit}
 			borderColor="var(--border-color-2)"
 		/>
@@ -203,6 +222,8 @@
 
 <style>
 	.data-table {
+		flex: 1;
+		padding: 1rem 1.5rem;
 		display: flex;
 		flex-direction: column;
 		height: 100%;

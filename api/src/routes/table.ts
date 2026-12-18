@@ -34,7 +34,7 @@ const editTables: Record<string, [any, string]> = {
 app.get('/:table', async (c) => {
 	const slug = c.req.param('table');
 	const table = pageTables[slug];
-	if (!table) return c.json({ error: 'Table not found' }, 404);
+	if (!table) return c.json({ error: 'Tabela não encontrada' }, 404);
 
 	let rows;
 	if (slug === 'supplier') {
@@ -53,7 +53,7 @@ app.patch('/:table', async (c) => {
 	try {
 		const { id, ...updates } = await c.req.json();
 		const entry = editTables[slug];
-		if (!entry) return c.json({ error: 'Table not found' }, 404);
+		if (!entry) return c.json({ error: 'Tabela não encontrada' }, 404);
 		const [table, tableName] = entry;
 
 		const found = await write(async (tx) => {
@@ -70,7 +70,7 @@ app.patch('/:table', async (c) => {
 			});
 			return true;
 		});
-		if (!found) return c.json({ error: 'Record not found' }, 404);
+		if (!found) return c.json({ error: 'Registro não encontrado' }, 404);
 		return c.json({ success: true });
 	} catch (err) {
 		const msg = getDbErrorMessage(err) ?? (err as Error).message;
@@ -84,7 +84,7 @@ app.delete('/:table', async (c) => {
 	try {
 		const { id } = await c.req.json();
 		const entry = editTables[slug];
-		if (!entry) return c.json({ error: 'Table not found' }, 404);
+		if (!entry) return c.json({ error: 'Tabela não encontrada' }, 404);
 		const [table, tableName] = entry;
 
 		const found = await write(async (tx) => {
@@ -100,7 +100,7 @@ app.delete('/:table', async (c) => {
 			});
 			return true;
 		});
-		if (!found) return c.json({ error: 'Record not found' }, 404);
+		if (!found) return c.json({ error: 'Registro não encontrado' }, 404);
 		return c.json({ success: true });
 	} catch (err) {
 		return c.json({ success: false, error: (err as Error).message }, 500);
@@ -113,7 +113,7 @@ app.post('/:table', async (c) => {
 	try {
 		const values = await c.req.json();
 		const entry = editTables[slug];
-		if (!entry) return c.json({ error: 'Table not found' }, 404);
+		if (!entry) return c.json({ error: 'Tabela não encontrada' }, 404);
 		const [table, tableName] = entry;
 
 		const created = await write(async (tx) => {

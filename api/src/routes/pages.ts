@@ -4,6 +4,7 @@ import { and, eq, getTableColumns, gte, isNull, lte, sql } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import * as schema from '../db/schema.ts';
 import { building, transaction, transactionType } from '../db/schema.ts';
+import { localDate } from '../dates.ts';
 import type { Env } from '../env.ts';
 
 const app = new Hono<Env>();
@@ -61,11 +62,10 @@ async function transactionVolumesPerBuilding(startDate: string, endDate: string)
 }
 
 app.get('/dashboard', async (c) => {
-	const iso = (d: Date) => d.toISOString().split('T')[0];
 	const lastYear = new Date();
 	lastYear.setFullYear(lastYear.getFullYear() - 1);
-	const startDate = c.req.query('start') || iso(lastYear);
-	const endDate = c.req.query('end') || iso(new Date());
+	const startDate = c.req.query('start') || localDate(lastYear);
+	const endDate = c.req.query('end') || localDate(new Date());
 
 	const [pieData, volumes] = await Promise.all([
 		sumPerExpenseType(startDate, endDate),

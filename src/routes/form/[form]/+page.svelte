@@ -20,10 +20,10 @@
 	} as const;
 
 	interface DataType {
-		formID: string;
+		formID: keyof typeof formMap;
 	}
 
-	let { data } = $props<{ data: DataType }>();
+	let { data }: { data: DataType } = $props();
 </script>
 
 <main>

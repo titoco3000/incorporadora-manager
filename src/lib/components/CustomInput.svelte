@@ -285,7 +285,7 @@
 				{/each}
 
 				{#if sortedOptions.length === 0}
-					<li class="no-options">No options found</li>
+					<li class="no-options">Nenhuma opção encontrada</li>
 				{/if}
 			</div>
 		{/if}
@@ -312,7 +312,6 @@
 		autocomplete="off"
 		{...rest}
 		bind:value
-		oninput={handleInput}
 	/>
 {:else if type === 'date'}
 	<DateInput bind:value {id} {disabled} {required} {placeholder} {style} {...rest} />
@@ -342,6 +341,7 @@
 		background-color: transparent;
 		border: none;
 		outline: none;
+		font: inherit;
 	}
 
 	textarea:focus,

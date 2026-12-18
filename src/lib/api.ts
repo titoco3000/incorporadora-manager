@@ -6,6 +6,7 @@ import type {
 	Contract,
 	Contact,
 	Transaction,
+	User,
 	WhitelistEntry,
 	HistoryEntry
 } from '$lib/types/api';
@@ -149,6 +150,12 @@ export const api = {
 		patch: (id: number, data: Partial<Omit<Transaction, 'id'>>) =>
 			apiFetch('/api/transactions', 'PATCH', { id, ...data }),
 		delete: (id: number) => apiFetch('/api/transactions', 'DELETE', { id })
+	},
+	users: {
+		get: (): Promise<Pick<User, 'id' | 'email' | 'name' | 'createdAt' | 'disabledAt'>[]> =>
+			apiFetch('/api/auth/users'),
+		setDisabled: (id: number, disabled: boolean) =>
+			apiFetch('/api/auth/users', 'PATCH', { id, disabled })
 	},
 	whitelist: {
 		get: (): Promise<WhitelistEntry[]> => apiFetch('/api/auth/whitelist'),

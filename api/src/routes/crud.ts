@@ -12,13 +12,10 @@ type Row = Record<string, any>;
 export function crud(opts: {
 	table: any;
 	tableName: string;
-	noun: string; // for error messages: 'building' → 'Failed to create building', 'Building not found'
 	describe: { create: (r: Row) => string; update: (r: Row) => string; delete: (r: Row) => string };
 	filters?: (query: (key: string) => string | undefined) => SQL[];
 }) {
-	const { table, tableName, noun, describe } = opts;
-	const Noun = noun[0].toUpperCase() + noun.slice(1);
-	const plural = noun.endsWith('y') ? `${noun.slice(0, -1)}ies` : `${noun}s`;
+	const { table, tableName, describe } = opts;
 	const app = new Hono<Env>();
 
 	app.get('/', async (c) => {
@@ -34,7 +31,7 @@ export function crud(opts: {
 			return c.json(rows);
 		} catch (error) {
 			console.error(error);
-			return c.json({ error: `Failed to fetch ${plural}` }, 500);
+			return c.json({ error: 'Não foi possível carregar os dados' }, 500);
 		}
 	});
 
@@ -59,7 +56,7 @@ export function crud(opts: {
 			const message = getDbErrorMessage(error);
 			if (message) return c.json({ error: message }, 409);
 			console.error(error);
-			return c.json({ error: `Failed to create ${noun}` }, 500);
+			return c.json({ error: 'Não foi possível salvar' }, 500);
 		}
 	});
 
@@ -67,7 +64,7 @@ export function crud(opts: {
 		const userId = c.get('user')!.userId;
 		try {
 			const { id, ...data } = await c.req.json();
-			if (!id) return c.json({ error: 'ID is required' }, 400);
+			if (!id) return c.json({ error: 'Registro não informado' }, 400);
 
 			const updated = await write(async (tx) => {
 				const [old] = await tx.select().from(table).where(eq(table.id, id));
@@ -83,13 +80,13 @@ export function crud(opts: {
 				});
 				return row;
 			});
-			if (!updated) return c.json({ error: `${Noun} not found` }, 404);
+			if (!updated) return c.json({ error: 'Registro não encontrado' }, 404);
 			return c.json(updated);
 		} catch (error) {
 			const message = getDbErrorMessage(error);
 			if (message) return c.json({ error: message }, 409);
 			console.error(error);
-			return c.json({ error: `Failed to update ${noun}` }, 500);
+			return c.json({ error: 'Não foi possível salvar' }, 500);
 		}
 	});
 
@@ -97,7 +94,7 @@ export function crud(opts: {
 		const userId = c.get('user')!.userId;
 		try {
 			const { id } = await c.req.json();
-			if (!id) return c.json({ error: 'ID is required' }, 400);
+			if (!id) return c.json({ error: 'Registro não informado' }, 400);
 
 			const deleted = await write(async (tx) => {
 				const [old] = await tx.delete(table).where(eq(table.id, id)).returning();
@@ -112,13 +109,13 @@ export function crud(opts: {
 				});
 				return old;
 			});
-			if (!deleted) return c.json({ error: `${Noun} not found` }, 404);
+			if (!deleted) return c.json({ error: 'Registro não encontrado' }, 404);
 			return c.json({ success: true });
 		} catch (error) {
 			const message = getDbErrorMessage(error);
 			if (message) return c.json({ error: message }, 409);
 			console.error(error);
-			return c.json({ error: `Failed to delete ${noun}` }, 500);
+			return c.json({ error: 'Não foi possível excluir' }, 500);
 		}
 	});
 

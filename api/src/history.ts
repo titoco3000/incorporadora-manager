@@ -44,10 +44,10 @@ function revive(table: any, row: Record<string, any>) {
 
 export async function undoEntry(tx: Tx, entryId: number, userId: number) {
 	const [entry] = await tx.select().from(historyEntry).where(eq(historyEntry.id, entryId));
-	if (!entry) throw new Error('Entry not found');
+	if (!entry) throw new Error('Registro não encontrado');
 
 	const table = schemaMap[entry.tableName];
-	if (!table) throw new Error(`Unknown table: ${entry.tableName}`);
+	if (!table) throw new Error('Este registro não pode ser desfeito');
 
 	const changes = entry.changes as Record<string, any>;
 
@@ -94,7 +94,7 @@ export async function undoEntry(tx: Tx, entryId: number, userId: number) {
 	switch (entry.action) {
 		case 'CREATE': {
 			const [deleted] = await tx.delete(table).where(eq(table.id, entry.rowId)).returning();
-			if (!deleted) throw new Error('Row not found for undo');
+			if (!deleted) throw new Error('Este registro não existe mais, não dá para desfazer');
 			break;
 		}
 		case 'UPDATE': {
@@ -104,7 +104,7 @@ export async function undoEntry(tx: Tx, entryId: number, userId: number) {
 				.set(before)
 				.where(eq(table.id, entry.rowId))
 				.returning();
-			if (!updated) throw new Error('Row not found for undo');
+			if (!updated) throw new Error('Este registro não existe mais, não dá para desfazer');
 			break;
 		}
 		case 'DELETE': {

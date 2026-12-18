@@ -73,14 +73,14 @@
 	}
 
 	.field-label {
-		font-size: 0.875rem;
+		font-size: 1rem;
 		font-weight: 500;
 		display: block;
 	}
 
 	.input-container {
 		width: 100%;
-		font-size: 0.875rem;
+		font-size: 1rem;
 		line-height: 1.5;
 		background-color: var(--bg-color-3);
 		border: 1px solid light-dark(#b8b4b0, #d1d5db);

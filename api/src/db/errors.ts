@@ -5,7 +5,7 @@ const constraintMessages: Record<string, string> = {
 	building_name_ci_unique: 'Já existe um imóvel com este nome.',
 	company_name_unique: 'Já existe uma empresa com este nome.',
 	company_name_ci_unique: 'Já existe uma empresa com este nome.',
-	whitelist_entry_email_unique: 'Este email já está na whitelist.',
+	whitelist_entry_email_unique: 'Este email já foi convidado.',
 	user_email_unique: 'Já existe um usuário com este email.'
 };
 

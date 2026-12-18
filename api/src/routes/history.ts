@@ -37,14 +37,14 @@ app.get('/', async (c) => {
 
 		return c.json({ entries, total, page, limit, totalPages: Math.ceil(total / limit) });
 	} catch {
-		return c.json({ error: 'Failed to fetch history' }, 500);
+		return c.json({ error: 'Não foi possível carregar o histórico' }, 500);
 	}
 });
 
 app.post('/:id/undo', async (c) => {
 	const userId = c.get('user')!.userId;
 	const id = parseInt(c.req.param('id'));
-	if (isNaN(id)) return c.json({ error: 'Invalid id' }, 400);
+	if (isNaN(id)) return c.json({ error: 'Registro inválido' }, 400);
 	try {
 		await write((tx) => undoEntry(tx, id, userId));
 		return c.json({ success: true });

@@ -100,7 +100,9 @@ export const user = pgTable('user', {
 	passwordHash: text('password_hash').notNull(),
 	googleId: text('google_id'),
 	name: text('name'),
-	createdAt: timestamp('created_at').defaultNow().notNull()
+	createdAt: timestamp('created_at').defaultNow().notNull(),
+	// Access removed. Users are never deleted: the history points to them.
+	disabledAt: timestamp('disabled_at')
 });
 
 export const whitelistEntry = pgTable('whitelist_entry', {

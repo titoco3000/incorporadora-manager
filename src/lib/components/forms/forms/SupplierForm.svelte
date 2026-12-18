@@ -20,6 +20,7 @@
 			stateId: null,
 			municipalityId: null,
 			...data,
-			isSupplier: true
+			isSupplier: true,
+			isClient: false
 		})}
 />

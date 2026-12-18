@@ -4,9 +4,12 @@
 	import CustomInput from '$lib/components/CustomInput.svelte';
 	import DataTable from '$lib/components/DataTable/DataTable.svelte';
 	import SummaryTable from '$lib/components/SummaryTable.svelte';
+	import { formatMoney } from '$lib/format';
 	import type { CustomInputType } from '$lib/types/CustomInput.js';
 
 	let { data } = $props();
+
+	const total = $derived(data.rows.reduce((sum: number, r: any) => sum + Number(r.value ?? 0), 0));
 
 	function updateFilter(paramKey: string, paramValue: string) {
 		const url = new URL(page.url);
@@ -124,7 +127,11 @@
 			variant={data.summaryVariant}
 		/>
 	{:else}
-		<DataTable type="transaction" rows={data.rows as any} {visibleColumns} />
+		<DataTable type="transaction" rows={data.rows as any} {visibleColumns} allowEdit />
+		<p class="total">
+			Total ({data.rows.length} lançamentos):
+			<strong>{formatMoney(total)}</strong>
+		</p>
 	{/if}
 </div>
 
@@ -134,5 +141,12 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
+	}
+	.total {
+		margin: 0;
+		padding: 0.75rem 1rem;
+		text-align: right;
+		font-size: 1.1rem;
+		color: var(--text-color-2);
 	}
 </style>

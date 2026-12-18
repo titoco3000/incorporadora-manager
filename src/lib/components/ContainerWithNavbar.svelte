@@ -80,7 +80,7 @@
 		</SidebarItem>
 
 		<SidebarItem isOpen={true} label="Administração">
-			<PageButton href="/whitelist" icon={Shield}>Whitelist</PageButton>
+			<PageButton href="/users" icon={Shield}>Usuários e acesso</PageButton>
 			<PageButton href="/history" icon={History}>Histórico</PageButton>
 		</SidebarItem>
 

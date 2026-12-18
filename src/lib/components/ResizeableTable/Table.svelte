@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { ColumnDef, RowData } from './types';
 
 	interface Props {
@@ -7,10 +8,21 @@
 		data?: RowData[];
 		rowKey?: string;
 		borderColor?: string;
+		defaultSortKey?: string;
+		defaultSortDirection?: 'asc' | 'desc';
 		onChange?: (rowID: any, columnKey: string, value: any) => void;
 	}
 
-	let { id, columns, data = [], rowKey, onChange, borderColor = '#e5e7eb' }: Props = $props();
+	let {
+		id,
+		columns,
+		data = [],
+		rowKey,
+		onChange,
+		borderColor = '#e5e7eb',
+		defaultSortKey,
+		defaultSortDirection = 'asc'
+	}: Props = $props();
 
 	function getSavedWidths(): Record<string, number> {
 		if (typeof window === 'undefined') return {};
@@ -107,8 +119,8 @@
 		widthOverrides[colKey] = Math.max(40, Math.ceil(maxWidth) + 32);
 	}
 
-	let sortKey = $state<string | null>(null);
-	let sortDirection = $state<'asc' | 'desc'>('asc');
+	let sortKey = $state<string | null>(untrack(() => defaultSortKey ?? null));
+	let sortDirection = $state<'asc' | 'desc'>(untrack(() => defaultSortDirection));
 
 	let sortedData = $derived.by(() => {
 		if (!sortKey) return data;
@@ -167,7 +179,7 @@
 								class="resizer"
 								onmousedown={(e) => onMouseDown(index, e)}
 								ondblclick={() => onDoubleClick(index)}
-								aria-label="Resize column"
+								aria-label="Ajustar largura da coluna"
 							></button>
 						</div>
 					</th>

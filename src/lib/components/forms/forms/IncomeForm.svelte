@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { api } from '$lib/api';
+	import { today } from '$lib/dates';
 	import type { Building, Company, TransactionType } from '$lib/types/api';
 	import type { DateString } from '$lib/types/DateString';
-	import type { FormFieldDefinition, FormFieldType } from '$lib/types/forms';
+	import type { FormFieldDefinition } from '$lib/types/forms';
 	import BaseForm from '../components/BaseForm.svelte';
 
 	let formData = $state<{
@@ -14,7 +15,7 @@
 		company: null,
 		transactionType: null,
 		building: null,
-		date: new Date().toISOString().split('T')[0] as DateString
+		date: today()
 	});
 
 	let dynamicFields: FormFieldDefinition[] = [
@@ -67,8 +68,7 @@
 			label: 'Nº Documento',
 			type: 'text',
 			name: 'document',
-			size: 0.5,
-			required: true
+			size: 0.5
 		},
 		{
 			label: 'Observações',
@@ -85,6 +85,6 @@
 	fields={dynamicFields}
 	post={api.transactions.post}
 	onClear={() => {
-		formData.date = new Date().toISOString().split('T')[0] as DateString;
+		formData.date = today();
 	}}
 />

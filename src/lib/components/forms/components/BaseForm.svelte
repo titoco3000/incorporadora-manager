@@ -20,12 +20,12 @@
 	// Initialize data if it wasn't provided by the parent
 	if (!data) data = {} as T;
 
-	let isLoading = $state(false);
+	let saving = $state(false);
 	let feedback = $state<{ message: string; type: 'success' | 'error' } | null>(null);
 
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
-		isLoading = true;
+		saving = true;
 		feedback = null;
 
 		try {
@@ -45,18 +45,18 @@
 
 			await post(payload as T);
 
-			feedback = { message: 'Sucesso!', type: 'success' };
+			feedback = { message: 'Salvo com sucesso.', type: 'success' };
 			data = {} as T;
 			if (onClear) {
 				onClear();
 			}
 		} catch (err) {
 			feedback = {
-				message: err instanceof Error ? err.message : 'An unexpected error occurred.',
+				message: err instanceof Error ? err.message : 'Não foi possível salvar. Tente de novo.',
 				type: 'error'
 			};
 		} finally {
-			isLoading = false;
+			saving = false;
 		}
 	}
 </script>
@@ -66,7 +66,7 @@
 		<h2 class="form-title">{label}</h2>
 
 		<div class="form-fields">
-			{#each fields as field}
+			{#each fields as field (field.name)}
 				<FormInput {field} bind:value={data[field.name]} />
 			{/each}
 		</div>
@@ -78,7 +78,9 @@
 		{/if}
 
 		<div class="form-actions">
-			<button type="submit" class="submit-button"> Submit </button>
+			<button type="submit" class="btn btn-primary" disabled={saving}>
+				{saving ? 'Salvando...' : 'Salvar'}
+			</button>
 		</div>
 	</DynamicallyReloadedBlock>
 </form>
@@ -116,31 +118,11 @@
 		border-top: 1px solid;
 	}
 
-	.submit-button {
-		padding: 0.625rem 1.25rem;
-		font-size: 0.875rem;
-		font-weight: 500;
-		color: #ffffff;
-		background-color: #3b82f6;
-		border: none;
-		border-radius: 0.375rem;
-		cursor: pointer;
-		transition: background-color 0.15s ease-in-out;
-	}
-
-	.submit-button:hover {
-		background-color: #2563eb;
-	}
-
-	.submit-button:active {
-		background-color: #1d4ed8;
-	}
-
 	.feedback {
 		padding: 0.75rem;
 		border-radius: 0.375rem;
 		margin-bottom: 1rem;
-		font-size: 0.875rem;
+		font-size: 1rem;
 	}
 
 	.feedback.success {
@@ -150,10 +132,5 @@
 	.feedback.error {
 		background-color: var(--bg-color-error-panel);
 		color: var(--text-color-error-panel);
-	}
-
-	.submit-button:disabled {
-		opacity: 0.7;
-		cursor: not-allowed;
 	}
 </style>

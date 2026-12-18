@@ -29,7 +29,7 @@ app.get('/', async (c) => {
 				: await db.select().from(transaction);
 		return c.json(rows);
 	} catch {
-		return c.json({ error: 'Failed to fetch transactions' }, 500);
+		return c.json({ error: 'Não foi possível carregar as transações' }, 500);
 	}
 });
 
@@ -71,7 +71,7 @@ app.post('/', async (c) => {
 		const msg = getDbErrorMessage(error);
 		if (msg) return c.json({ error: msg }, 409);
 		console.error(error);
-		return c.json({ error: 'Failed to create transaction' }, 500);
+		return c.json({ error: 'Não foi possível salvar a transação' }, 500);
 	}
 });
 
@@ -79,7 +79,7 @@ app.patch('/', async (c) => {
 	const userId = c.get('user')!.userId;
 	try {
 		const { id, ...data } = await c.req.json();
-		if (!id) return c.json({ error: 'ID is required' }, 400);
+		if (!id) return c.json({ error: 'Registro não informado' }, 400);
 
 		const updated = await write(async (tx) => {
 			const [old] = await tx.select().from(transaction).where(eq(transaction.id, id));
@@ -111,13 +111,13 @@ app.patch('/', async (c) => {
 			});
 			return row;
 		});
-		if (!updated) return c.json({ error: 'Transaction not found' }, 404);
+		if (!updated) return c.json({ error: 'Transação não encontrada' }, 404);
 		return c.json(updated);
 	} catch (error) {
 		const msg = getDbErrorMessage(error);
 		if (msg) return c.json({ error: msg }, 409);
 		console.error(error);
-		return c.json({ error: 'Failed to update transaction' }, 500);
+		return c.json({ error: 'Não foi possível salvar a transação' }, 500);
 	}
 });
 
@@ -125,7 +125,7 @@ app.delete('/', async (c) => {
 	const userId = c.get('user')!.userId;
 	try {
 		const { id } = await c.req.json();
-		if (!id) return c.json({ error: 'ID is required' }, 400);
+		if (!id) return c.json({ error: 'Registro não informado' }, 400);
 
 		const deleted = await write(async (tx) => {
 			const [old] = await tx.delete(transaction).where(eq(transaction.id, id)).returning();
@@ -140,11 +140,11 @@ app.delete('/', async (c) => {
 			});
 			return old;
 		});
-		if (!deleted) return c.json({ error: 'Transaction not found' }, 404);
+		if (!deleted) return c.json({ error: 'Transação não encontrada' }, 404);
 		return c.json({ success: true });
 	} catch (error) {
 		console.error(error);
-		return c.json({ error: 'Failed to delete transaction' }, 500);
+		return c.json({ error: 'Não foi possível excluir a transação' }, 500);
 	}
 });
 
