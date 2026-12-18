@@ -132,7 +132,7 @@
 		{type}
 		{row}
 		onclose={() => (editing = null)}
-		ondelete={type === 'company' ? () => goto('/table/company') : undefined}
+		ondelete={type === 'company' ? () => goto('/table/company', { replaceState: true }) : undefined}
 	/>
 {/if}
 

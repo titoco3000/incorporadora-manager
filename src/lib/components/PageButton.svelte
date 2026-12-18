@@ -6,11 +6,13 @@
 		href,
 		icon: Icon,
 		match = [],
+		onclick,
 		children
 	}: {
 		href: string;
 		icon: Component<any> | ComponentType;
 		match?: string[]; // other addresses that belong to this item
+		onclick?: (e: MouseEvent) => void;
 		children: Snippet;
 	} = $props();
 
@@ -19,7 +21,7 @@
 </script>
 
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-<a {href} aria-current={current ? 'page' : undefined}>
+<a {href} {onclick} aria-current={current ? 'page' : undefined}>
 	<Icon size={22} />
 	{@render children()}
 </a>

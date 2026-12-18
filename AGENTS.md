@@ -51,6 +51,7 @@ src/
     tables.ts        - Columns, order, filters, totals and CSV of every table
     dates.ts         - Local dates ('YYYY-MM-DD') and period shortcuts
     toast.svelte.ts  - Notifications, with undo
+    trail.svelte.ts  - The way back ("Voltar" button)
     history.ts       - History entries as readable text
     types/           - Shared TypeScript types
     components/      - Reusable Svelte components
@@ -77,6 +78,8 @@ The main user is an older administrator used to Excel.
 - Never get a date from `toISOString()` (UTC); use `today()` / `toDateString()` in the site and
   `localDate()` in the API.
 - Every number on the home page links to the filtered table that explains it.
+- Every page has a way back: the "Voltar" button comes from `trail.svelte.ts`. A new page needs its
+  name and parent in `screenOf()`; do not add back buttons to the pages themselves.
 - Check pages at 390px wide: no sideways scrolling.
 
 ## Code Style Guidelines

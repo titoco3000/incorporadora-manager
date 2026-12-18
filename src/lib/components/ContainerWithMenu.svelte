@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
-	import { Menu, PanelLeftClose } from 'lucide-svelte';
-	import type { Snippet } from 'svelte';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
+	import { page } from '$app/state';
+	import { backFrom, clearTrail, recordStep } from '$lib/trail.svelte';
+	import { ArrowLeft, Menu, PanelLeftClose } from 'lucide-svelte';
+	import { onDestroy, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 
 	// Side menu. On wide screens it stays open until hidden; on phones it opens over the page
@@ -18,9 +20,23 @@
 		else hidden = !open;
 	}
 
-	afterNavigate(() => {
-		drawer = false;
+	// --- Way back ---
+	const back = $derived(backFrom(page.url.pathname));
+	let leaving: URL | null = null;
+
+	beforeNavigate(({ from, type }) => {
+		// The address bar has the filters chosen on the page, `from` may not. With the browser's
+		// own back and forward buttons the address has already changed.
+		leaving = type === 'popstate' ? (from?.url ?? null) : new URL(location.href);
 	});
+
+	afterNavigate(({ to }) => {
+		drawer = false;
+		if (leaving && to?.url) recordStep(leaving, to.url);
+		leaving = null;
+	});
+
+	onDestroy(clearTrail); // logged out
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (drawer = false)} />
@@ -40,10 +56,19 @@
 		</aside>
 	{/if}
 	<div class="content">
-		{#if !visible || narrow.current}
+		{#if !visible || narrow.current || back}
 			<div class="topbar">
-				<button class="btn" onclick={() => toggle(true)}><Menu size={22} /> Menu</button>
-				<span>Costa Leste</span>
+				{#if !visible || narrow.current}
+					<button class="btn" onclick={() => toggle(true)}><Menu size={22} /> Menu</button>
+				{/if}
+				{#if back}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+					<a class="btn back" href={back.href}>
+						<ArrowLeft size={22} /> <span>Voltar para {back.label}</span>
+					</a>
+				{:else}
+					<span>Costa Leste</span>
+				{/if}
 			</div>
 		{/if}
 		<div class="scroll">{@render children?.()}</div>
@@ -108,6 +133,17 @@
 		border-bottom: 1px solid var(--border-color-1);
 		color: var(--text-color-2);
 		font-weight: 600;
+	}
+	.back {
+		min-width: 0;
+	}
+	.back span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.topbar > .btn :global(svg) {
+		flex-shrink: 0;
 	}
 	.scroll {
 		flex: 1;
