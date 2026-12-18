@@ -38,7 +38,14 @@
 		leaving = type === 'popstate' ? (from?.url ?? null) : new URL(location.href);
 	});
 
-	afterNavigate(({ to }) => {
+	let content: HTMLElement;
+
+	afterNavigate(({ from, to }) => {
+		// Only movement, no fading and no View Transitions: the screen must never go blank
+		if (from?.url && from.url.pathname !== to?.url?.pathname) {
+			const { duration } = motion(180);
+			content.animate([{ transform: 'translateY(10px)' }, {}], { duration, easing: 'ease-out' });
+		}
 		drawer = false;
 		if (leaving && to?.url) recordStep(leaving, to.url);
 		leaving = null;
@@ -86,7 +93,7 @@
 				{/if}
 			</div>
 		{/if}
-		<div class="scroll">{@render children?.()}</div>
+		<div class="scroll" bind:this={content}>{@render children?.()}</div>
 	</div>
 </div>
 
@@ -148,6 +155,7 @@
 		flex: 1;
 		flex-direction: column;
 		min-width: 0;
+		overflow: clip;
 	}
 	.topbar {
 		display: flex;

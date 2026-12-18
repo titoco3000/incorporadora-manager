@@ -79,7 +79,8 @@ The main user is an older administrator used to Excel.
   `localDate()` in the API.
 - Every number on the home page links to the filtered table that explains it.
 - Animations are short (≤ 250 ms, charts 600 ms) and respect reduced motion: Svelte transitions take
-  their options from `motion()`, CSS ones are covered by `app.css`.
+  their options from `motion()`, CSS ones are covered by `app.css`. No View Transitions and no
+  fading of whole pages: users saw the screen flash white with them.
 - Every page has a way back: the "Voltar" button comes from `trail.svelte.ts`. A new page needs its
   name and parent in `screenOf()`; do not add back buttons to the pages themselves.
 - Check pages at 390px wide: no sideways scrolling.
