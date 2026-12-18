@@ -5,6 +5,8 @@
 	import { ArrowLeft, Menu, PanelLeftClose } from 'lucide-svelte';
 	import { onDestroy, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { fade, fly, slide } from 'svelte/transition';
+	import { motion } from '$lib/motion';
 
 	// Side menu. On wide screens it stays open until hidden; on phones it opens over the page
 	// and closes after each choice.
@@ -19,6 +21,12 @@
 		if (narrow.current) drawer = open;
 		else hidden = !open;
 	}
+
+	// Pushes the page aside on wide screens, comes over it on phones
+	const slideMenu = (node: HTMLElement) =>
+		narrow.current
+			? fly(node, { x: '-100%', opacity: 1, ...motion(250) })
+			: slide(node, { axis: 'x', ...motion(250) });
 
 	// --- Way back ---
 	const back = $derived(backFrom(page.url.pathname));
@@ -44,20 +52,27 @@
 <div class="container">
 	{#if visible}
 		{#if narrow.current}
-			<button class="backdrop" onclick={() => toggle(false)} aria-label="Fechar menu"></button>
+			<button
+				class="backdrop"
+				onclick={() => toggle(false)}
+				aria-label="Fechar menu"
+				transition:fade={motion(250)}
+			></button>
 		{/if}
-		<aside class:drawer={narrow.current}>
-			{@render title()}
-			{@render menu()}
-			<button class="hide" onclick={() => toggle(false)}>
-				<PanelLeftClose size={20} />
-				{narrow.current ? 'Fechar menu' : 'Esconder menu'}
-			</button>
+		<aside class:drawer={narrow.current} transition:slideMenu>
+			<div class="menu">
+				{@render title()}
+				{@render menu()}
+				<button class="hide" onclick={() => toggle(false)}>
+					<PanelLeftClose size={20} />
+					{narrow.current ? 'Fechar menu' : 'Esconder menu'}
+				</button>
+			</div>
 		</aside>
 	{/if}
 	<div class="content">
 		{#if !visible || narrow.current || back}
-			<div class="topbar">
+			<div class="topbar" transition:slide={motion()}>
 				{#if !visible || narrow.current}
 					<button class="btn" onclick={() => toggle(true)}><Menu size={22} /> Menu</button>
 				{/if}
@@ -82,14 +97,23 @@
 		height: 100dvh;
 	}
 	aside {
-		display: flex;
-		flex-direction: column;
 		flex-shrink: 0;
 		width: 15.5rem;
-		padding: 1.25rem 0.75rem 0.75rem;
-		overflow: auto;
+		overflow: hidden;
 		border-right: 1px solid var(--border-color-1);
 		background: var(--bg-color);
+	}
+	/* Keeps its width while the outside shrinks, so the text does not wrap on the way */
+	.menu {
+		display: flex;
+		flex-direction: column;
+		width: 15.5rem;
+		height: 100%;
+		padding: 1.25rem 0.75rem 0.75rem;
+		overflow: auto;
+	}
+	.drawer .menu {
+		width: 100%;
 	}
 	.drawer {
 		position: fixed;
@@ -146,6 +170,8 @@
 		flex-shrink: 0;
 	}
 	.scroll {
+		/* Absolutely positioned descendants scroll here, instead of stretching the document */
+		position: relative;
 		flex: 1;
 		min-height: 0;
 		overflow: auto;

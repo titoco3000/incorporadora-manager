@@ -144,6 +144,14 @@
 		width: 34%;
 		max-width: 22px;
 		border-radius: 4px 4px 0 0;
+		transform-origin: bottom;
+		animation: grow 0.6s ease-out;
+		transition: height 0.4s;
+	}
+	@keyframes grow {
+		from {
+			transform: scaleY(0);
+		}
 	}
 	.name {
 		height: 1.75rem;
@@ -166,6 +174,7 @@
 		background: var(--bg-color-2);
 		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
 		pointer-events: none;
+		animation: fade-in 0.15s;
 	}
 	.tooltip.left {
 		right: 100%;

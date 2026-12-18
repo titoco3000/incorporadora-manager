@@ -28,6 +28,14 @@
 	/* Charts: a pair that color-blind people can tell apart, checked on both backgrounds */
 	--income-color: light-dark(#2a78d6, #3987e5);
 	--expense-color: light-dark(#eb6834, #d95926);
+	--slice-1: light-dark(#257de0, #338ced);
+	--slice-2: light-dark(#f47230, #e76624);
+	--slice-3: light-dark(#00b894, #00a888);
+	--slice-4: light-dark(#f2a600, #d28e05);
+	--slice-5: light-dark(#ee7fac, #e24d8b);
+	--slice-6: light-dark(#008a17, #0aac23);
+	--slice-7: light-dark(#6a4ce2, #9887ef);
+	--slice-others: light-dark(#8f8a85, #8b8681);
 
 	--border-radius: 10px;
 
@@ -124,6 +132,45 @@ textarea {
 .btn-danger {
 	border-color: var(--danger-color);
 	color: var(--danger-color);
+}
+
+a,
+button {
+	transition:
+		background-color 0.15s,
+		color 0.15s,
+		border-color 0.15s,
+		opacity 0.15s;
+}
+
+/* For anything that opens over the page */
+@keyframes appear {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
+
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+/* Change of page (see +layout.svelte) */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 0.18s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after,
+	::backdrop {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
 }
 
 p {

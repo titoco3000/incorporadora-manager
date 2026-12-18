@@ -223,6 +223,7 @@
 		position: fixed;
 		z-index: 9999;
 		overflow: hidden auto;
+		animation: appear 0.12s ease-out;
 		border: 1px solid var(--border-color-2);
 		border-radius: 0.375rem;
 		background: var(--bg-color-2);

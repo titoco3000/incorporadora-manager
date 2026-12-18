@@ -1,11 +1,18 @@
 <script lang="ts">
 	import { dismiss, toasts, undo } from '$lib/toast.svelte';
+	import { motion } from '$lib/motion';
+	import { flip } from 'svelte/animate';
+	import { fly } from 'svelte/transition';
 	import { CircleAlert, CircleCheck, Undo2, X } from 'lucide-svelte';
 </script>
 
 <div class="toasts" role="status" aria-live="polite">
 	{#each toasts as toast (toast.id)}
-		<div class="toast {toast.type}">
+		<div
+			class="toast {toast.type}"
+			transition:fly={{ y: 40, ...motion(250) }}
+			animate:flip={motion()}
+		>
 			{#if toast.type === 'error'}<CircleAlert size={24} />{:else}<CircleCheck size={24} />{/if}
 			<span>{toast.message}</span>
 			{#if toast.historyId}

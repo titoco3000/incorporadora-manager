@@ -3,6 +3,8 @@
 	import { navigating } from '$app/state';
 	import DateInput from '$lib/components/DateInput.svelte';
 	import MonthlyChart from '$lib/components/graphs/MonthlyChart.svelte';
+	import DonutChart from '$lib/components/graphs/DonutChart.svelte';
+	import MirrorBars from '$lib/components/graphs/MirrorBars.svelte';
 	import RankBars from '$lib/components/graphs/RankBars.svelte';
 	import { formatDate, periods } from '$lib/dates';
 	import { formatMoney } from '$lib/format';
@@ -179,10 +181,10 @@
 		<section class="two" class:loading={navigating.to?.route.id === '/'}>
 			<div class="panel">
 				<h2>Despesas por tipo</h2>
-				<RankBars
-					rows={d.types.map((t) => ({
-						name: t.name,
-						expense: t.total,
+				<DonutChart
+					label="Despesas"
+					slices={d.types.map((t) => ({
+						...t,
 						href: transactions({
 							date: { from: d.start, to: d.end },
 							transactionTypeId: { values: [String(t.id)] }
@@ -195,7 +197,7 @@
 				<RankBars
 					rows={d.suppliers.map((s) => ({
 						name: s.name,
-						expense: s.total,
+						total: s.total,
 						href: transactions({
 							date: { from: d.start, to: d.end },
 							companyId: { values: [String(s.id)] },
@@ -206,11 +208,7 @@
 			</div>
 			<div class="panel wide">
 				<h2>Entradas e despesas por imóvel</h2>
-				<div class="legend">
-					<span><i style="background: var(--income-color)"></i> Entradas</span>
-					<span><i style="background: var(--expense-color)"></i> Despesas</span>
-				</div>
-				<RankBars
+				<MirrorBars
 					rows={d.buildings.map((b) => ({
 						name: b.name,
 						income: b.income,
@@ -295,6 +293,9 @@
 	.wide {
 		grid-column: 1 / -1;
 	}
+	section {
+		transition: opacity 0.2s;
+	}
 	.loading {
 		opacity: 0.5;
 	}
@@ -330,20 +331,5 @@
 	.date {
 		display: flex;
 		width: 11rem;
-	}
-	.legend {
-		display: flex;
-		gap: 1.25rem;
-		margin-bottom: 0.5rem;
-	}
-	.legend span {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-	}
-	i {
-		width: 0.8rem;
-		height: 0.8rem;
-		border-radius: 3px;
 	}
 </style>

@@ -78,6 +78,8 @@ The main user is an older administrator used to Excel.
 - Never get a date from `toISOString()` (UTC); use `today()` / `toDateString()` in the site and
   `localDate()` in the API.
 - Every number on the home page links to the filtered table that explains it.
+- Animations are short (≤ 250 ms, charts 600 ms) and respect reduced motion: Svelte transitions take
+  their options from `motion()`, CSS ones are covered by `app.css`.
 - Every page has a way back: the "Voltar" button comes from `trail.svelte.ts`. A new page needs its
   name and parent in `screenOf()`; do not add back buttons to the pages themselves.
 - Check pages at 390px wide: no sideways scrolling.

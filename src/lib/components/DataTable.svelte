@@ -25,7 +25,9 @@
 		type TableType
 	} from '$lib/tables';
 	import { ArrowDown, ArrowUp, Download, Plus, Search, X } from 'lucide-svelte';
+	import { motion } from '$lib/motion';
 	import { untrack } from 'svelte';
+	import { scale as grow } from 'svelte/transition';
 	import { MediaQuery } from 'svelte/reactivity';
 	import ColumnFilter from './ColumnFilter.svelte';
 	import RecordDialog from './RecordDialog.svelte';
@@ -290,6 +292,7 @@
 		{#each activeColumns as column (column.key)}
 			<button
 				class="chip"
+				transition:grow={{ start: 0.8, ...motion(150) }}
 				onclick={() => setFilter(column.key, {})}
 				aria-label="Remover filtro de {column.label}"
 			>

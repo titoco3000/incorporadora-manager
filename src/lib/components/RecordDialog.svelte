@@ -4,7 +4,9 @@
 	import { tables, type Row, type TableType } from '$lib/tables';
 	import { showToast } from '$lib/toast.svelte';
 	import { Trash2, X } from 'lucide-svelte';
+	import { motion } from '$lib/motion';
 	import { untrack } from 'svelte';
+	import { fly } from 'svelte/transition';
 	import FormInput from './forms/components/FormInput.svelte';
 
 	// Edits one record. Nothing is saved until "Salvar". Mounted only while open.
@@ -84,7 +86,16 @@
 	const remove = () => run(() => config.api.delete(row.id), 'Registro excluído.', ondelete);
 </script>
 
-<dialog {@attach (node) => node.showModal()} {onclose} aria-labelledby="record-title">
+<dialog
+	{@attach (node) => node.showModal()}
+	oncancel={(e) => {
+		// Esc: let the parent remove it, so it leaves with the same animation as the buttons
+		e.preventDefault();
+		onclose();
+	}}
+	aria-labelledby="record-title"
+	transition:fly|global={{ y: 24, ...motion(180) }}
+>
 	<form onsubmit={save}>
 		<header>
 			<h2 id="record-title">Editar {config.singular}</h2>
@@ -127,6 +138,7 @@
 	}
 	dialog::backdrop {
 		background: rgba(0, 0, 0, 0.5);
+		animation: fade-in 0.18s;
 	}
 	form {
 		padding: 1.25rem 1.5rem;

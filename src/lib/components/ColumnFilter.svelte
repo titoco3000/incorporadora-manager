@@ -210,6 +210,9 @@
 		font-weight: 400;
 		white-space: normal;
 	}
+	.panel:popover-open {
+		animation: appear 0.15s ease-out;
+	}
 	.option {
 		display: flex;
 		align-items: center;

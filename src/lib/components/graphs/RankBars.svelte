@@ -4,8 +4,7 @@
 	interface Bar {
 		name: string;
 		href: string;
-		income?: number;
-		expense?: number;
+		total: number;
 	}
 
 	// Horizontal bars with the value written, largest first. Each row links to its transactions.
@@ -13,7 +12,7 @@
 
 	let all = $state(false);
 	const shown = $derived(all ? rows : rows.slice(0, max));
-	const largest = $derived(Math.max(1, ...rows.flatMap((r) => [r.income ?? 0, r.expense ?? 0])));
+	const largest = $derived(Math.max(1, ...rows.map((r) => r.total)));
 	const width = (value: number) => `${(Math.max(0, value) / largest) * 100}%`;
 </script>
 
@@ -24,19 +23,12 @@
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a href={row.href}>
 					<span class="name">{row.name}</span>
-					{#each [['income', 'Entradas'], ['expense', 'Despesas']] as const as [kind, label] (kind)}
-						{#if row[kind] !== undefined}
-							<span class="line">
-								<span class="track">
-									<span class="bar {kind}" style="width: {width(row[kind])}"></span>
-								</span>
-								<span class="value">
-									{#if row.income !== undefined}<span class="sr">{label}:</span>{/if}
-									{formatMoney(row[kind])}
-								</span>
-							</span>
-						{/if}
-					{/each}
+					<span class="line">
+						<span class="track">
+							<span class="bar" style="width: {width(row.total)}"></span>
+						</span>
+						<span class="value">{formatMoney(row.total)}</span>
+					</span>
 				</a>
 			</li>
 		{/each}
@@ -82,23 +74,19 @@
 		height: 12px;
 		min-width: 2px;
 		border-radius: 0 4px 4px 0;
-	}
-	.income {
-		background: var(--income-color);
-	}
-	.expense {
 		background: var(--expense-color);
+		transform-origin: left;
+		animation: grow 0.6s ease-out;
+		transition: width 0.4s;
+	}
+	@keyframes grow {
+		from {
+			transform: scaleX(0);
+		}
 	}
 	.value {
 		min-width: 8.5rem;
 		text-align: right;
 		font-variant-numeric: tabular-nums;
-	}
-	.sr {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
 	}
 </style>
