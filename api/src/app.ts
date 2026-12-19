@@ -2,6 +2,7 @@
 import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { eq, like, or } from 'drizzle-orm';
+import { db } from './db/index.ts';
 import * as schema from './db/schema.ts';
 import { verifyToken } from './auth.ts';
 import { crud } from './routes/crud.ts';
@@ -21,12 +22,23 @@ export const app = new Hono<Env>().basePath('/api');
 app.use('*', async (c, next) => {
 	const header = c.req.header('authorization');
 	const token = header?.startsWith('Bearer ') ? header.slice(7) : getCookie(c, 'token');
-	c.set('user', token ? await verifyToken(token) : null);
+	c.set('user', token ? await activeUser(token) : null);
 	if (!c.req.path.startsWith('/api/auth/') && !c.get('user')) {
-		return c.json({ error: 'Not authenticated' }, 401);
+		return c.json({ error: 'Entre novamente para continuar' }, 401);
 	}
 	await next();
 });
+
+// The token lasts 7 days, so check on every request that the access was not removed meanwhile.
+async function activeUser(token: string) {
+	const payload = await verifyToken(token);
+	if (!payload) return null;
+	const [found] = await db
+		.select({ disabledAt: schema.user.disabledAt })
+		.from(schema.user)
+		.where(eq(schema.user.id, payload.userId));
+	return found && !found.disabledAt ? payload : null;
+}
 
 const companySearch = (q: (k: string) => string | undefined) => {
 	const conditions = [];
@@ -51,7 +63,6 @@ app.route(
 	crud({
 		table: schema.building,
 		tableName: 'building',
-		noun: 'building',
 		describe: {
 			create: (r) => `Imóvel '${r.name}' criado`,
 			update: (r) => `Imóvel '${r.name}' atualizado`,
@@ -64,7 +75,6 @@ app.route(
 	crud({
 		table: schema.transactionType,
 		tableName: 'transaction_type',
-		noun: 'transaction type',
 		describe: {
 			create: (r) => `Tipo de transação '${r.name}' criado`,
 			update: (r) => `Tipo de transação '${r.name}' atualizado`,
@@ -77,12 +87,13 @@ app.route(
 	crud({
 		table: schema.contract,
 		tableName: 'contract',
-		noun: 'contract',
 		describe: {
 			create: (r) => `Contrato #${r.id} criado`,
 			update: (r) => `Contrato #${r.id} atualizado`,
 			delete: (r) => `Contrato #${r.id} removido`
-		}
+		},
+		filters: (q) =>
+			q('companyId') ? [eq(schema.contract.companyId, parseInt(q('companyId')!))] : []
 	})
 );
 app.route(
@@ -90,7 +101,6 @@ app.route(
 	crud({
 		table: contact,
 		tableName: 'contact',
-		noun: 'contact',
 		describe: {
 			create: (r) => `Contato '${r.name}' criado`,
 			update: (r) => `Contato '${r.name}' atualizado`,
@@ -118,7 +128,6 @@ app.route(
 	crud({
 		table: company,
 		tableName: 'company',
-		noun: 'company',
 		describe: {
 			create: (r) => `Empresa '${r.name}' criada`,
 			update: (r) => `Empresa '${r.name}' atualizada`,
@@ -141,7 +150,6 @@ app.route(
 	crud({
 		table: company,
 		tableName: 'company',
-		noun: 'company',
 		describe: {
 			create: (r) => `Cliente '${r.name}' criado`,
 			update: (r) => `Cliente '${r.name}' atualizado`,
@@ -155,7 +163,6 @@ app.route(
 	crud({
 		table: company,
 		tableName: 'company',
-		noun: 'company',
 		describe: {
 			create: (r) => `Fornecedor '${r.name}' criado`,
 			update: (r) => `Fornecedor '${r.name}' atualizado`,
@@ -165,8 +172,8 @@ app.route(
 	})
 );
 
-app.notFound((c) => c.json({ error: 'not found' }, 404));
+app.notFound((c) => c.json({ error: 'Não encontrado' }, 404));
 app.onError((err, c) => {
 	console.error(err);
-	return c.json({ error: 'internal error' }, 500);
+	return c.json({ error: 'Algo deu errado. Tente de novo.' }, 500);
 });

@@ -10,7 +10,7 @@
 	--bg-color-error-panel: light-dark(#fee2e2, #531818);
 	--bg-color-success-panel: light-dark(#dcfce7, #134b24);
 
-	--text-color-1: light-dark(#57534e, #aaa7a5);
+	--text-color-1: light-dark(#44403c, #c9c6c3);
 	--text-color-2: light-dark(#1c1917, #ffffff);
 	--text-color-error-panel: light-dark(#991b1b, #ffffff);
 	--error-text-color-1: light-dark(#dc2626, #ef4444);
@@ -20,10 +20,35 @@
 	--danger-color: light-dark(#b91c1c, #f87171);
 	--focus-color: light-dark(#2563eb, yellow);
 
-	--border-color-1: light-dark(#dedbd8, #2a2a2a);
-	--border-color-2: light-dark(#b8b4b0, #555555);
+	--border-color-1: light-dark(#d3cfcb, #3a3735);
+	--border-color-2: light-dark(#8f8a85, #77726e);
+
+	--primary-color: #1d4ed8;
+
+	/* Charts: a pair that color-blind people can tell apart, checked on both backgrounds */
+	--income-color: light-dark(#2a78d6, #3987e5);
+	--expense-color: light-dark(#eb6834, #d95926);
+	--slice-1: light-dark(#257de0, #338ced);
+	--slice-2: light-dark(#f47230, #e76624);
+	--slice-3: light-dark(#00b894, #00a888);
+	--slice-4: light-dark(#f2a600, #d28e05);
+	--slice-5: light-dark(#ee7fac, #e24d8b);
+	--slice-6: light-dark(#008a17, #0aac23);
+	--slice-7: light-dark(#6a4ce2, #9887ef);
+	--slice-others: light-dark(#8f8a85, #8b8681);
 
 	--border-radius: 10px;
+
+	/* Every font size is in rem, so this scales all the text (see textSize in app.html) */
+	font-size: 17px;
+}
+
+:root[data-text-size='large'] {
+	font-size: 19.5px;
+}
+
+:root[data-text-size='larger'] {
+	font-size: 22px;
 }
 
 :root[data-theme='light'] {
@@ -57,6 +82,91 @@ input[type='button'] {
 	border: 1px solid var(--main-text-color);
 }
 
+button,
+input,
+select,
+textarea {
+	font: inherit;
+}
+
+:focus-visible {
+	outline: 2px solid var(--focus-color);
+	outline-offset: 2px;
+}
+
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: 44px;
+	padding: 0.5rem 1rem;
+	border: 1px solid var(--border-color-2);
+	border-radius: 0.375rem;
+	background-color: var(--bg-color-2);
+	color: var(--text-color-2);
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+	background-color: var(--bg-color-4);
+}
+
+.btn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.btn-primary {
+	border-color: var(--primary-color);
+	background-color: var(--primary-color);
+	color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+	background-color: #1e40af;
+}
+
+.btn-danger {
+	border-color: var(--danger-color);
+	color: var(--danger-color);
+}
+
+a,
+button {
+	transition:
+		background-color 0.15s,
+		color 0.15s,
+		border-color 0.15s,
+		opacity 0.15s;
+}
+
+/* For anything that opens over the page */
+@keyframes appear {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
+
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after,
+	::backdrop {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+
 p {
 	margin: 1em 0;
 }
@@ -70,8 +180,8 @@ h5 {
 }
 
 ::-webkit-scrollbar {
-	width: 7px;
-	height: 7px;
+	width: 12px;
+	height: 12px;
 	background-color: transparent;
 }
 

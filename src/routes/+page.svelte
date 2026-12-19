@@ -1,173 +1,335 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { page, navigating } from '$app/state';
-	import DateRangeInput from '$lib/components/DateRangeInput.svelte';
-	import DynamicallyReloadedBlock from '$lib/components/DynamicallyReloadedBlock.svelte';
-	import BarGraph from '$lib/components/graphs/GraphKit/BarGraph.svelte';
-	import PieGraph from '$lib/components/graphs/GraphKit/PieGraph.svelte';
-	import type { DateString } from '$lib/types/DateString';
+	import { navigating } from '$app/state';
+	import DateInput from '$lib/components/DateInput.svelte';
+	import MonthlyChart from '$lib/components/graphs/MonthlyChart.svelte';
+	import DonutChart from '$lib/components/graphs/DonutChart.svelte';
+	import MirrorBars from '$lib/components/graphs/MirrorBars.svelte';
+	import RankBars from '$lib/components/graphs/RankBars.svelte';
+	import { formatDate, periods } from '$lib/dates';
+	import { formatMoney } from '$lib/format';
+	import { writeFilters, type Filters } from '$lib/tables';
+	import { CalendarClock, Plus, TrendingUp } from 'lucide-svelte';
 
 	let { data } = $props();
+	const d = $derived(data.dashboard);
 
-	// Helper to format Date objects to YYYY-MM-DD
-	function formatDate(date: Date): DateString {
-		const y = date.getFullYear();
-		const m = String(date.getMonth() + 1).padStart(2, '0');
-		const d = String(date.getDate()).padStart(2, '0');
-		return `${y}-${m}-${d}` as DateString;
+	const shortcuts = periods();
+	let choosing = $state(false);
+	const period = $derived(
+		choosing
+			? 'custom'
+			: (shortcuts.find((p) => p.from === d?.start && p.to === d?.end)?.label ?? 'custom')
+	);
+
+	function setPeriod(start: string | null, end: string | null) {
+		if (!start || !end || start > end) return;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(`/?start=${start}&end=${end}`, { keepFocus: true, replaceState: true, noScroll: true });
 	}
 
-	const today = new Date();
-	const lastYear = new Date();
-	lastYear.setFullYear(today.getFullYear() - 1);
+	function choosePeriod(label: string) {
+		const found = shortcuts.find((p) => p.label === label);
+		choosing = !found;
+		if (found) setPeriod(found.from, found.to);
+	}
 
-	const defaultStart = formatDate(lastYear);
-	const defaultEnd = formatDate(today);
+	const transactions = (filters: Filters) => `/table/transaction?${writeFilters(filters)}`;
+	const expenses = { kind: { values: ['Despesa'] } };
 
-	let start = $state<DateString>(
-		(page.url.searchParams.get('start') as DateString) || defaultStart
-	);
-	let end = $state<DateString>((page.url.searchParams.get('end') as DateString) || defaultEnd);
+	const monthHref = (month: string) => {
+		const [y, m] = month.split('-').map(Number);
+		const lastDay = new Date(y, m, 0).getDate();
+		return transactions({ date: { from: `${month}-01`, to: `${month}-${lastDay}` } });
+	};
 
-	let mounted = false;
-	$effect(() => {
-		mounted = true;
+	const cards = $derived.by(() => {
+		if (!d) return [];
+		const { income, expense, previous } = d.month;
+		const date = { from: d.month.start, to: d.today };
+		return [
+			{
+				label: 'Entradas',
+				value: income,
+				before: previous.income,
+				href: transactions({ date, kind: { values: ['Entrada'] } })
+			},
+			{
+				label: 'Despesas',
+				value: expense,
+				before: previous.expense,
+				href: transactions({ date, ...expenses })
+			},
+			{
+				label: income >= expense ? 'Sobrou' : 'Faltou',
+				value: Math.abs(income - expense),
+				href: transactions({ date })
+			}
+		];
 	});
 
-	$effect(() => {
-		const s = start;
-		const e = end;
-
-		if (!mounted) return;
-
-		const url = new URL(page.url);
-		const urlStart = url.searchParams.get('start') || defaultStart;
-		const urlEnd = url.searchParams.get('end') || defaultEnd;
-
-		// Only navigate if the state is different from the URL and not the default
-		if (s !== urlStart || e !== urlEnd) {
-			url.searchParams.set('start', s);
-			url.searchParams.set('end', e);
-
-			goto(url.href, {
-				keepFocus: true,
-				replaceState: true,
-				noScroll: true
-			});
-		}
-	});
-
-	const moneyFormatter = new Intl.NumberFormat('pt-BR', {
-		style: 'currency',
-		currency: 'BRL',
-		trailingZeroDisplay: 'stripIfInteger'
-	}).format;
-
-	let receita = $derived(
-		data.transactionVolumesPerBuilding.reduce(
-			(acc, curr) => ({
-				label: '',
-				value: acc.value + curr.value,
-				negativeValue: acc.negativeValue + curr.negativeValue
-			}),
-			{ label: '', value: 0, negativeValue: 0 }
-		)
-	);
+	const daysUntil = (date: string) =>
+		Math.round((Date.parse(date) - Date.parse(d!.today)) / 86_400_000);
+	const inDays = (n: number) => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`);
 </script>
 
-<main>
-	<header>
-		<div class="title-block"></div>
-		<div class="header-controls">
-			<DateRangeInput bind:start bind:end />
-		</div>
-	</header>
-	<div class="panels">
-		<div class="panel-container top-row">
-			<div class="panel simple-data-panel">
-				<h3>Entradas</h3>
-				<p>{moneyFormatter(receita?.value || 0)}</p>
+<!-- eslint-disable svelte/no-navigation-without-resolve -->
+{#if d}
+	<main>
+		<header>
+			<h1>Início</h1>
+			<a class="btn btn-primary" href="/form/expense"><Plus size={20} /> Novo lançamento</a>
+		</header>
+
+		<section>
+			<h2>Este mês, até hoje</h2>
+			<div class="cards">
+				{#each cards as card (card.label)}
+					<a class="panel card" href={card.href}>
+						<span>{card.label}</span>
+						<strong>{formatMoney(card.value)}</strong>
+						{#if card.before !== undefined}
+							<small>
+								Mês passado, até {formatDate(d.month.previous.end).slice(0, 5)}:
+								{formatMoney(card.before)}
+							</small>
+						{:else}
+							<small>Entradas menos despesas</small>
+						{/if}
+					</a>
+				{/each}
 			</div>
-			<div class="panel simple-data-panel">
-				<h3>Despesas</h3>
-				<p>{moneyFormatter(receita?.negativeValue || 0)}</p>
+		</section>
+
+		<section class="two">
+			<div class="panel">
+				<h2><CalendarClock size={22} /> Contratos que vencem em 90 dias</h2>
+				<ul>
+					{#each d.contracts as c (c.id)}
+						{@const days = daysUntil(c.expirationDate)}
+						<li>
+							<a href="/table/contract?companyId={c.companyId}">
+								<span><strong>{c.company}</strong><br />{c.building}</span>
+								<span class="right" class:soon={days <= 30}>
+									<strong>{inDays(days)}</strong><br />{formatDate(c.expirationDate)}
+								</span>
+							</a>
+						</li>
+					{:else}
+						<li>Nenhum contrato vence nos próximos 90 dias.</li>
+					{/each}
+				</ul>
 			</div>
-			<div class="panel simple-data-panel">
-				<h3>{(receita?.value || 0) - (receita?.negativeValue || 0) > 0 ? 'Lucro' : 'Déficit'}</h3>
-				<p>{moneyFormatter(Math.abs((receita?.value || 0) - (receita?.negativeValue || 0)))}</p>
+			<div class="panel">
+				<h2><TrendingUp size={22} /> Despesas acima do normal este mês</h2>
+				<ul>
+					{#each d.unusual as u (u.id)}
+						<li>
+							<a
+								href={transactions({
+									date: { from: d.month.start, to: d.today },
+									transactionTypeId: { values: [String(u.id)] }
+								})}
+							>
+								<span>
+									<strong>{u.name}</strong><br />
+									Média dos 6 meses anteriores: {formatMoney(u.average)}
+								</span>
+								<span class="right"><strong>{formatMoney(u.total)}</strong></span>
+							</a>
+						</li>
+					{:else}
+						<li>Nenhum tipo de despesa passou muito da média.</li>
+					{/each}
+				</ul>
 			</div>
-			<div class="panel simple-data-panel"></div>
-		</div>
-		<div class="panel-container column wide-column">
-			<div class="panel gastos-por-area">
-				<h3>Despesas por Área</h3>
-				<DynamicallyReloadedBlock loading={navigating.to != null}>
-					<PieGraph data={data.pieData} />
-				</DynamicallyReloadedBlock>
-			</div>
-			<div class="panel volume-imoveis">
-				<h3>Entradas e saidas por Imóvel</h3>
-				<DynamicallyReloadedBlock loading={navigating.to != null}>
-					<BarGraph
-						data={data.transactionVolumesPerBuilding.filter((item) => item.label)}
-						valueTransformFunc={moneyFormatter}
+		</section>
+
+		<section class="panel">
+			<h2>Entradas e despesas por mês</h2>
+			<MonthlyChart months={d.monthly} href={monthHref} />
+		</section>
+
+		<div class="period">
+			<h2>Para onde vai o dinheiro</h2>
+			<select
+				aria-label="Período"
+				value={period}
+				onchange={(e) => choosePeriod(e.currentTarget.value)}
+			>
+				{#each shortcuts as { label } (label)}
+					<option value={label}>{label}</option>
+				{/each}
+				<option value="custom">Outro período</option>
+			</select>
+			{#if period === 'custom'}
+				<div class="date">
+					<DateInput
+						placeholder="De"
+						bind:value={() => d.start as any, (v) => setPeriod(v, d.end)}
 					/>
-				</DynamicallyReloadedBlock>
+				</div>
+				até
+				<div class="date">
+					<DateInput
+						placeholder="Até"
+						bind:value={() => d.end as any, (v) => setPeriod(d.start, v)}
+					/>
+				</div>
+			{/if}
+		</div>
+		<section class="two" class:loading={navigating.to?.route.id === '/'}>
+			<div class="panel">
+				<h2>Despesas por tipo</h2>
+				<DonutChart
+					label="Despesas"
+					slices={d.types.map((t) => ({
+						...t,
+						href: transactions({
+							date: { from: d.start, to: d.end },
+							transactionTypeId: { values: [String(t.id)] }
+						})
+					}))}
+				/>
 			</div>
-		</div>
-		<div class="panel-container column thin-column">
-			<div class="panel next-contract-end"></div>
-			<div class="panel main-suppliers"></div>
-		</div>
-	</div>
-</main>
+			<div class="panel">
+				<h2>Maiores fornecedores</h2>
+				<RankBars
+					rows={d.suppliers.map((s) => ({
+						name: s.name,
+						total: s.total,
+						href: transactions({
+							date: { from: d.start, to: d.end },
+							companyId: { values: [String(s.id)] },
+							...expenses
+						})
+					}))}
+				/>
+			</div>
+			<div class="panel wide">
+				<h2>Entradas e despesas por imóvel</h2>
+				<MirrorBars
+					rows={d.buildings.map((b) => ({
+						name: b.name,
+						income: b.income,
+						expense: b.expense,
+						href: transactions({
+							date: { from: d.start, to: d.end },
+							buildingId: { values: [String(b.id ?? '')] }
+						})
+					}))}
+				/>
+			</div>
+		</section>
+	</main>
+{/if}
 
 <style>
 	main {
-		padding: 0 50px;
-	}
-	header {
-		display: flex;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		margin: 30px 0;
-	}
-	.panels {
-		display: flex;
-		flex-wrap: wrap;
-	}
-	.panel-container {
-		display: flex;
-	}
-	.panel {
-		background-color: var(--bg-color-2);
-		min-height: 100px;
-		min-width: 100px;
-		margin: 10px;
-		border: 1px solid var(--border-color-1);
-		border-radius: var(--border-radius);
-		flex-grow: 1;
-		padding: 0.5em;
-	}
-	.top-row {
-		width: 100%;
-	}
-	.column {
 		display: flex;
 		flex-direction: column;
+		gap: 1.5rem;
+		max-width: 1300px;
+		padding: 1.5rem;
 	}
-	.wide-column {
-		min-width: 60%;
-		flex-grow: 3/5;
+	header,
+	.period {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
 	}
-	.gastos-por-area {
-		min-width: 400px;
+	header {
+		justify-content: space-between;
 	}
-	.thin-column {
-		min-width: 40%;
+	h1 {
+		font-size: 1.6rem;
 	}
-	h3 {
-		text-align: center;
-		color: var(--text-color-1);
+	h2 {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+		font-size: 1.15rem;
+	}
+	.period h2 {
+		margin: 0 auto 0 0;
+	}
+	.panel {
+		padding: 1.25rem;
+		border: 1px solid var(--border-color-1);
+		border-radius: var(--border-radius);
+		background: var(--bg-color-2);
+	}
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+		gap: 1rem;
+	}
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		text-decoration: none;
+	}
+	.card:hover,
+	li a:hover {
+		background: var(--bg-color-4);
+	}
+	.card strong {
+		font-size: 1.7rem;
+	}
+	strong {
+		color: var(--text-color-2);
+	}
+	small {
+		font-size: 0.9rem;
+	}
+	.two {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
+		gap: 1rem;
+	}
+	.wide {
+		grid-column: 1 / -1;
+	}
+	section {
+		transition: opacity 0.2s;
+	}
+	.loading {
+		opacity: 0.5;
+	}
+	ul {
+		padding: 0;
+		list-style: none;
+	}
+	li + li {
+		border-top: 1px solid var(--border-color-1);
+	}
+	li a {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 0.6rem 0.5rem;
+		text-decoration: none;
+	}
+	.right {
+		text-align: right;
+		white-space: nowrap;
+	}
+	.soon strong {
+		color: var(--danger-color);
+	}
+	select,
+	.date {
+		min-height: 44px;
+		padding: 0.4rem 0.75rem;
+		border: 1px solid var(--border-color-2);
+		border-radius: 0.375rem;
+		background: var(--bg-color-3);
+	}
+	.date {
+		display: flex;
+		width: 11rem;
 	}
 </style>

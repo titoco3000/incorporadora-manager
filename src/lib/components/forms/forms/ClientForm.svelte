@@ -4,7 +4,7 @@
 	import BaseForm from '../components/BaseForm.svelte';
 
 	const post = async (params: Omit<Company, 'id'>) => {
-		return await api.companies.post({ ...params, isSupplier: false });
+		return await api.companies.post({ ...params, isSupplier: false, isClient: true });
 	};
 </script>
 

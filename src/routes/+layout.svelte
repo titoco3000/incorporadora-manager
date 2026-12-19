@@ -3,6 +3,7 @@
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import ContainerWithNavbar from '$lib/components/ContainerWithNavbar.svelte';
+	import Toasts from '$lib/components/Toasts.svelte';
 	import LoginScreen from '$lib/components/LoginScreen.svelte';
 
 	let { children, data } = $props();
@@ -27,11 +28,12 @@
 		<LoginScreen />
 	{/if}
 </main>
+<Toasts />
 
 <style>
 	main {
-		width: 100vw;
-		height: 100svh;
+		width: 100%;
+		height: 100dvh;
 		display: flex;
 		flex-direction: column;
 	}

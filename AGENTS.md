@@ -14,50 +14,76 @@ This file documents the repository conventions for agentic coding tools.
 
 ## Build / Lint / Test Commands
 
-| Command                | Purpose                                          |
-| ---------------------- | ------------------------------------------------ |
-| `npm run dev`          | Start dev server (vite dev)                      |
-| `npm run build`        | Production build (vite build)                    |
-| `npm run preview`      | Preview production build                         |
-| `npm run start`        | Start production server                          |
-| `npm run check`        | Type-check (`svelte-check`)                      |
-| `npm run check:watch`  | Type-check in watch mode                         |
-| `npm run format`       | Format all files with Prettier                   |
-| `npm run lint`         | Prettier check + ESLint                          |
-| `make run`             | Postgres in docker + migrations + API + Vite     |
-| `make migration name=x` | New migration in `drizzle/` after editing the schema |
-| `make deploy dev\|prod` | Migrate that stack's DB, apply infra, upload site |
+| Command                   | Purpose                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`             | Start dev server (vite dev)                                                           |
+| `npm run build`           | Production build (vite build)                                                         |
+| `npm run preview`         | Preview production build                                                              |
+| `npm run start`           | Start production server                                                               |
+| `npm run check`           | Type-check (`svelte-check`)                                                           |
+| `npm run check:watch`     | Type-check in watch mode                                                              |
+| `npm run format`          | Format all files with Prettier                                                        |
+| `npm run lint`            | Prettier check + ESLint                                                               |
+| `make run`                | Postgres in docker + migrations + API + Vite                                          |
+| `make migration name=x`   | New migration in `drizzle/` after editing the schema                                  |
+| `make deploy dev\|prod`   | Migrate that stack's DB, apply infra, upload site                                     |
 | `make copy-railway-local` | Wipe local DB, copy Railway into it, verify (also `copy-local-prod`, `copy-prod-dev`) |
 
 Never use `drizzle-kit push`. Write code that also runs on Aurora DSQL: identity columns (no
 `serial`), one DDL statement per transaction, ≤ 3,000 rows modified per transaction, every
 write through `write()` from `api/src/db/index.ts` (transaction + retry on 40001/OC000).
-| `npx svelte-kit sync`  | Generate SvelteKit types                         |
+| `npx svelte-kit sync` | Generate SvelteKit types |
 
 **No test framework is installed** — there are zero tests in the repo. Do not write tests unless explicitly asked.
 
 ## Project Structure
 
 ```
+api/src/
+  app.ts             - Hono app: auth middleware and routes
+  db/                - Drizzle schema, client, error mapping
+  routes/            - One file per resource; crud.ts is the generic one, pages.ts the home page data
+  history.ts         - History recording and undo
 src/
+  app.css            - Theme colors, text size, shared .btn styles
   lib/
-    db/            - Drizzle schema, client, error mapping
-    types/         - Shared TypeScript types
-    components/    - Reusable Svelte components
-    api.ts         - Client-side fetch wrapper with caching
-    auth.ts        - Password hashing, JWT sign/verify
-    history.ts     - DB history recording and undo
+    api.ts           - Client-side fetch wrapper with caching
+    tables.ts        - Columns, order, filters, totals and CSV of every table
+    dates.ts         - Local dates ('YYYY-MM-DD') and period shortcuts
+    toast.svelte.ts  - Notifications, with undo
+    trail.svelte.ts  - The way back ("Voltar" button)
+    history.ts       - History entries as readable text
+    types/           - Shared TypeScript types
+    components/      - Reusable Svelte components
   routes/
-    +page.svelte       - Dashboard
-    +layout.svelte     - Auth-aware layout
-    api/               - REST endpoints (+server.ts)
-    form/[form]/       - Dynamic form pages
-    table/[table]/     - Dynamic table pages
-    history/           - History view
-    report/            - Reports
-    register/          - User registration
-    whitelist/         - Whitelist management
+    +page.svelte     - Home (totals, warnings, charts)
+    form/[form]/     - Registration forms
+    table/[table]/   - Tables
+    company/[id]/    - One company: totals, contacts, contracts, last transactions
+    settings/        - Text size, theme, links to the rarely used pages
+    history/, users/ - History; who has access and invites
+    report/          - Redirects from the old reports to filtered tables
+    register/, confirm-password/
 ```
+
+## UX rules
+
+The main user is an older administrator used to Excel.
+
+- All visible text, API errors included, is in plain Portuguese.
+- Font sizes in `rem` (the text size setting changes the root); click targets at least 44px.
+- Nothing is saved by accident: tables are read-only and a row opens a form with Salvar/Cancelar.
+- Writes return `historyId`; show the result with `showToast(message, { historyId })`, which offers
+  "Desfazer", instead of asking for confirmation first.
+- Never get a date from `toISOString()` (UTC); use `today()` / `toDateString()` in the site and
+  `localDate()` in the API.
+- Every number on the home page links to the filtered table that explains it.
+- Animations are short (≤ 250 ms, charts 600 ms) and respect reduced motion: Svelte transitions take
+  their options from `motion()`, CSS ones are covered by `app.css`. No View Transitions and no
+  fading of whole pages: users saw the screen flash white with them.
+- Every page has a way back: the "Voltar" button comes from `trail.svelte.ts`. A new page needs its
+  name and parent in `screenOf()`; do not add back buttons to the pages themselves.
+- Check pages at 390px wide: no sideways scrolling.
 
 ## Code Style Guidelines
 

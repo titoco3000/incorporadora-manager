@@ -2,11 +2,14 @@
 	import BuildingForm from '$lib/components/forms/forms/BuildingForm.svelte';
 	import ClientForm from '$lib/components/forms/forms/ClientForm.svelte';
 	import ContactForm from '$lib/components/forms/forms/ContactForm.svelte';
-	import SupplierForm from '$lib/components/forms/forms/SupplierForm.svelte';
-	import ExpenseForm from '$lib/components/forms/forms/ExpenseForm.svelte';
 	import ContractForm from '$lib/components/forms/forms/ContractForm.svelte';
+	import SupplierForm from '$lib/components/forms/forms/SupplierForm.svelte';
+	import TransactionForm from '$lib/components/forms/forms/TransactionForm.svelte';
 	import TransactionTypeForm from '$lib/components/forms/forms/TransactionTypeForm.svelte';
-	import IncomeForm from '$lib/components/forms/forms/IncomeForm.svelte';
+	import RecentTransactions from '$lib/components/RecentTransactions.svelte';
+	import { TrendingDown, TrendingUp } from 'lucide-svelte';
+
+	let { data } = $props();
 
 	const formMap = {
 		'transaction-type': TransactionTypeForm,
@@ -14,54 +17,61 @@
 		supplier: SupplierForm,
 		building: BuildingForm,
 		client: ClientForm,
-		contract: ContractForm,
-		income: IncomeForm,
-		expense: ExpenseForm
-	} as const;
-
-	interface DataType {
-		formID: string;
-	}
-
-	let { data } = $props<{ data: DataType }>();
+		contract: ContractForm
+	};
 </script>
 
 <main>
-	<section class="form-area">
-		<div class="form-container">
-			{#if formMap[data.formID]}
-				{@const Renderer = formMap[data.formID]}
-				<Renderer />
-			{/if}
-		</div>
-	</section>
+	{#if data.form === 'income' || data.form === 'expense'}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
+		<nav aria-label="Tipo de lançamento">
+			<a href="/form/expense" aria-current={data.form === 'expense' ? 'page' : undefined}>
+				<TrendingDown size={22} /> Despesa
+			</a>
+			<a href="/form/income" aria-current={data.form === 'income' ? 'page' : undefined}>
+				<TrendingUp size={22} /> Entrada
+			</a>
+		</nav>
+		{#key data.form}
+			<TransactionForm kind={data.form} />
+		{/key}
+		<RecentTransactions rows={data.recent ?? []} />
+	{:else}
+		{@const Form = formMap[data.form]}
+		<Form />
+	{/if}
 </main>
 
 <style>
 	main {
 		width: 100%;
+		max-width: 964px;
+		padding: 1.5rem;
+	}
+	nav {
+		display: flex;
+		gap: 0.5rem;
+		margin-bottom: 1rem;
+	}
+	nav a {
+		display: flex;
 		flex: 1;
-		padding: 2rem;
-		overflow: auto hidden;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		min-height: 52px;
+		border: 2px solid var(--border-color-2);
+		border-radius: 0.5rem;
+		background: var(--bg-color-2);
+		font-weight: 600;
+		text-decoration: none;
 	}
-
-	.form-area {
-		width: 100%;
-		max-width: 900px;
+	nav a:hover {
+		background: var(--bg-color-4);
 	}
-
-	.form-container {
-		animation: fadeIn 0.3s ease-out;
-	}
-
-	@keyframes fadeIn {
-		from {
-			opacity: 0;
-			transform: translateY(10px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
+	nav a[aria-current] {
+		border-color: var(--primary-color);
+		background: var(--primary-color);
+		color: #ffffff;
 	}
 </style>

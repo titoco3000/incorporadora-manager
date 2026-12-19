@@ -1,132 +1,74 @@
 <script lang="ts">
-	import { request } from '$lib/api';
-	import { invalidateAll } from '$app/navigation';
-	import ContainerWithMenu from './ContainerWithMenu.svelte';
 	import type { Snippet } from 'svelte';
-	import SidebarItem from './SidebarItem.svelte';
-
-	// Added the new chart and trending icons for the reports
-	import {
-		HandCoins,
-		Truck,
-		Contact,
-		Users,
-		FileText,
-		Building2,
-		Pilcrow,
-		BarChart3,
-		TrendingUp,
-		TrendingDown,
-		Shield,
-		LogOut,
-		History
-	} from 'lucide-svelte';
-
-	import PageButton from './PageButton.svelte';
+	import { Building2, FileText, HandCoins, House, Plus, Settings, Users } from 'lucide-svelte';
+	import ContainerWithMenu from './ContainerWithMenu.svelte';
 	import CompanyHeader from './CompanyHeader.svelte';
-	import ThemeButton from './ThemeButton.svelte';
+	import PageButton from './PageButton.svelte';
+	import { afterNavigate } from '$app/navigation';
+	import { clearTrail } from '$lib/trail.svelte';
 
-	let { children } = $props<{
-		children?: Snippet;
-	}>();
+	let { children }: { children?: Snippet } = $props();
 
-	async function handleLogout() {
-		await request('/api/auth/logout', 'POST');
-		await invalidateAll();
-	}
+	// Choosing an item of the menu starts over: nothing to go back to
+	let fromMenu = false;
+	const startOver = (e: MouseEvent) => {
+		fromMenu = !(e.ctrlKey || e.metaKey || e.shiftKey); // those open another tab
+	};
+	afterNavigate(() => {
+		if (fromMenu) clearTrail();
+		fromMenu = false;
+	});
 </script>
 
-<ContainerWithMenu width={240}>
-	{#snippet menuHeader()}
-		<a class="header" href="/">
-			<CompanyHeader />
-		</a>
+<ContainerWithMenu>
+	{#snippet title()}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+		<a class="header" href="/" onclick={startOver}><CompanyHeader /></a>
 	{/snippet}
-	{#snippet menuContent()}
-		<SidebarItem isOpen={true} label="Registrar">
-			<PageButton href="/form/income" icon={TrendingUp}>Entrada</PageButton>
-			<PageButton href="/form/expense" icon={TrendingDown}>Despesa</PageButton>
-			<PageButton href="/form/supplier" icon={Truck}>Fornecedor</PageButton>
-			<PageButton href="/form/contact" icon={Contact}>Contato</PageButton>
-			<PageButton href="/form/client" icon={Users}>Cliente</PageButton>
-			<PageButton href="/form/contract" icon={FileText}>Contrato</PageButton>
-			<PageButton href="/form/building" icon={Building2}>Imóvel</PageButton>
-			<PageButton href="/form/transaction-type" icon={Pilcrow}>Tipo de Transação</PageButton>
-		</SidebarItem>
-
-		<SidebarItem isOpen={true} label="Relatórios">
-			<PageButton href="/report/transactions/expenses-per-building" icon={Building2}>
-				Despesas de imóvel
+	{#snippet menu()}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+		<a class="btn btn-primary new" href="/form/expense"><Plus size={22} /> Novo lançamento</a>
+		<nav aria-label="Principal">
+			<PageButton onclick={startOver} href="/" icon={House}>Início</PageButton>
+			<PageButton onclick={startOver} href="/table/transaction" icon={HandCoins}
+				>Transações</PageButton
+			>
+			<PageButton
+				onclick={startOver}
+				href="/table/company"
+				icon={Users}
+				match={['/table/supplier', '/table/client', '/table/contact', '/company/']}
+			>
+				Empresas
 			</PageButton>
-			<PageButton href="/report/transactions/expenses-per-supplier" icon={Truck}>
-				Despesas de fornecedor
+			<PageButton onclick={startOver} href="/table/contract" icon={FileText}>Contratos</PageButton>
+			<PageButton onclick={startOver} href="/table/building" icon={Building2}>Imóveis</PageButton>
+			<PageButton
+				onclick={startOver}
+				href="/settings"
+				icon={Settings}
+				match={['/table/transaction-type', '/users', '/history']}
+			>
+				Configurações
 			</PageButton>
-			<PageButton href="/report/transactions/expenses-per-type" icon={Pilcrow}>
-				Despesas de tipo
-			</PageButton>
-			<PageButton href="/report/transactions/totals-per-building" icon={BarChart3}>
-				Totais por imóvel
-			</PageButton>
-		</SidebarItem>
-
-		<SidebarItem isOpen={true} label="Planilhas">
-			<PageButton href="/table/transaction" icon={HandCoins}>Transações</PageButton>
-			<PageButton href="/table/supplier" icon={Truck}>Fornecedores</PageButton>
-			<PageButton href="/table/contact" icon={Contact}>Contatos</PageButton>
-			<PageButton href="/table/client" icon={Users}>Clientes</PageButton>
-			<PageButton href="/table/contract" icon={FileText}>Contratos</PageButton>
-			<PageButton href="/table/building" icon={Building2}>Imóveis</PageButton>
-			<PageButton href="/table/transaction-type" icon={Pilcrow}>Tipos de Transação</PageButton>
-		</SidebarItem>
-
-		<SidebarItem isOpen={true} label="Administração">
-			<PageButton href="/whitelist" icon={Shield}>Whitelist</PageButton>
-			<PageButton href="/history" icon={History}>Histórico</PageButton>
-		</SidebarItem>
-
-		<div class="spacer"></div>
-
-		<div class="session">
-			<ThemeButton />
-			<button class="logout-button" onclick={handleLogout}>
-				<LogOut size={18} />
-				Sair
-			</button>
-		</div>
+		</nav>
 	{/snippet}
 	{@render children?.()}
 </ContainerWithMenu>
 
 <style>
 	.header {
-		margin: 20px;
-		display: block;
+		padding: 0 0.75rem;
 		text-decoration: none;
 	}
-	.spacer {
-		flex: 1;
+	.new {
+		min-height: 52px;
+		margin: 1.25rem 0;
 	}
-	.session {
+	nav {
 		display: flex;
 		flex-direction: column;
-		padding: 1rem;
-	}
-	.logout-button {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		padding: 0.5rem 1rem;
-		width: 100%;
-		border: none;
-		background: none;
-		color: var(--text-color-1);
-		cursor: pointer;
-		font-size: 0.9rem;
-		border-radius: 0.375rem;
-		transition: background 0.15s;
-	}
-	.logout-button:hover {
-		background: var(--bg-color-4);
-		color: var(--error-text-color-1);
+		gap: 0.25rem;
+		margin-bottom: 1rem;
 	}
 </style>

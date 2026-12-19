@@ -10,6 +10,7 @@ import type { Env } from '../env.ts';
 
 const auth = new Hono<Env>();
 
+const ACCESS_REMOVED = 'O acesso deste usuário foi removido. Contate um administrador.';
 const MAX_AGE = 60 * 60 * 24 * 7;
 
 function setTokenCookie(c: Context, token: string) {
@@ -25,7 +26,7 @@ function setTokenCookie(c: Context, token: string) {
 auth.post('/check-email', async (c) => {
 	try {
 		let { email } = await c.req.json();
-		if (!email) return c.json({ error: 'Email is required' }, 400);
+		if (!email) return c.json({ error: 'Informe o email' }, 400);
 		email = email.toLowerCase().trim();
 
 		const [existing] = await db.select().from(user).where(eq(user.email, email));
@@ -45,7 +46,7 @@ auth.post('/check-email', async (c) => {
 auth.post('/password-status', async (c) => {
 	try {
 		let { email } = await c.req.json();
-		if (!email) return c.json({ error: 'Email is required' }, 400);
+		if (!email) return c.json({ error: 'Informe o email' }, 400);
 		email = email.toLowerCase().trim();
 		const [found] = await db.select().from(user).where(eq(user.email, email));
 		return c.json({ exists: !!found, hasPassword: !!found?.passwordHash });
@@ -60,7 +61,7 @@ auth.post('/confirm-password', async (c) => {
 		let { email } = data;
 		const { password } = data;
 		if (!email || !password) {
-			return c.json({ error: 'Email and password are required' }, 400);
+			return c.json({ error: 'Informe o email e a senha' }, 400);
 		}
 		email = email.toLowerCase().trim();
 		if (password.length < 6) {
@@ -69,6 +70,7 @@ auth.post('/confirm-password', async (c) => {
 
 		const [found] = await db.select().from(user).where(eq(user.email, email));
 		if (!found) return c.json({ error: 'Usuário não encontrado' }, 404);
+		if (found.disabledAt) return c.json({ error: ACCESS_REMOVED }, 403);
 		if (found.passwordHash) {
 			return c.json({ error: 'Este usuário já possui uma senha definida' }, 409);
 		}
@@ -92,7 +94,7 @@ auth.post('/login', async (c) => {
 		let { email } = data;
 		const { password } = data;
 		if (!email || !password) {
-			return c.json({ error: 'Email and password are required' }, 400);
+			return c.json({ error: 'Informe o email e a senha' }, 400);
 		}
 		email = email.toLowerCase().trim();
 
@@ -101,6 +103,7 @@ auth.post('/login', async (c) => {
 			const [entry] = await db.select().from(whitelistEntry).where(eq(whitelistEntry.email, email));
 			return c.json({ error: 'Usuário não encontrado', whitelisted: !!entry }, 404);
 		}
+		if (found.disabledAt) return c.json({ error: ACCESS_REMOVED }, 403);
 		if (!found.passwordHash) {
 			return c.json({ needsPasswordSetup: true, email: found.email }, 200);
 		}
@@ -123,7 +126,7 @@ auth.post('/logout', (c) => {
 
 auth.get('/me', (c) => {
 	const current = c.get('user');
-	if (!current) return c.json({ error: 'Not authenticated' }, 401);
+	if (!current) return c.json({ error: 'Entre novamente para continuar' }, 401);
 	return c.json({ user: current });
 });
 
@@ -133,16 +136,16 @@ auth.post('/register', async (c) => {
 		let { email } = data;
 		const { password } = data;
 		if (!email || !password) {
-			return c.json({ error: 'Email and password are required' }, 400);
+			return c.json({ error: 'Informe o email e a senha' }, 400);
 		}
 		email = email.toLowerCase().trim();
 		if (password.length < 6) {
-			return c.json({ error: 'Password must be at least 6 characters' }, 400);
+			return c.json({ error: 'A senha deve ter pelo menos 6 caracteres' }, 400);
 		}
 
 		const [existingUser] = await db.select().from(user).where(eq(user.email, email));
 		if (existingUser) {
-			return c.json({ error: 'An account with this email already exists' }, 409);
+			return c.json({ error: 'Este email já está registrado.' }, 409);
 		}
 
 		const existingUsers = await db.select({ id: user.id }).from(user).limit(1);
@@ -151,8 +154,7 @@ auth.post('/register', async (c) => {
 			if (!entry) {
 				return c.json(
 					{
-						error:
-							'This email is not authorized to register. Contact an existing user to be added to the whitelist.'
+						error: 'Email não autorizado. Contate um administrador.'
 					},
 					403
 				);
@@ -175,18 +177,71 @@ auth.post('/register', async (c) => {
 	}
 });
 
+// Who has access. Never returns the password hash.
+auth.get('/users', async (c) => {
+	if (!c.get('user')) return c.json({ error: 'Entre novamente para continuar' }, 401);
+	const users = await db
+		.select({
+			id: user.id,
+			email: user.email,
+			name: user.name,
+			createdAt: user.createdAt,
+			disabledAt: user.disabledAt
+		})
+		.from(user)
+		.orderBy(user.email);
+	return c.json(users);
+});
+
+// Removes or gives back the access of a user: { id, disabled }.
+auth.patch('/users', async (c) => {
+	const current = c.get('user');
+	if (!current) return c.json({ error: 'Entre novamente para continuar' }, 401);
+	try {
+		const { id, disabled } = await c.req.json();
+		if (!id || typeof disabled !== 'boolean') return c.json({ error: 'Dados inválidos' }, 400);
+		// Also guarantees that someone always keeps access
+		if (id === current.userId) {
+			return c.json({ error: 'Você não pode remover o seu próprio acesso.' }, 400);
+		}
+
+		const updated = await write(async (tx) => {
+			const [old] = await tx.select().from(user).where(eq(user.id, id));
+			if (!old) return false;
+			const disabledAt = disabled ? new Date() : null;
+			await tx.update(user).set({ disabledAt }).where(eq(user.id, id));
+			await recordHistory(tx, {
+				userId: current.userId,
+				action: 'UPDATE',
+				tableName: 'user',
+				rowId: id,
+				changes: { before: { disabledAt: old.disabledAt }, after: { disabledAt } },
+				description: disabled
+					? `Acesso de '${old.email}' removido`
+					: `Acesso de '${old.email}' devolvido`
+			});
+			return true;
+		});
+		if (!updated) return c.json({ error: 'Usuário não encontrado' }, 404);
+		return c.json({ success: true });
+	} catch (err) {
+		console.error(err);
+		return c.json({ error: 'Não foi possível salvar' }, 500);
+	}
+});
+
 auth.get('/whitelist', async (c) => {
-	if (!c.get('user')) return c.json({ error: 'Not authenticated' }, 401);
+	if (!c.get('user')) return c.json({ error: 'Entre novamente para continuar' }, 401);
 	const entries = await db.select().from(whitelistEntry).orderBy(whitelistEntry.createdAt);
 	return c.json(entries);
 });
 
 auth.post('/whitelist', async (c) => {
 	const current = c.get('user');
-	if (!current) return c.json({ error: 'Not authenticated' }, 401);
+	if (!current) return c.json({ error: 'Entre novamente para continuar' }, 401);
 	try {
 		let { email } = await c.req.json();
-		if (!email) return c.json({ error: 'Email is required' }, 400);
+		if (!email) return c.json({ error: 'Informe o email' }, 400);
 		email = email.toLowerCase().trim();
 
 		const entry = await write(async (tx) => {
@@ -200,7 +255,7 @@ auth.post('/whitelist', async (c) => {
 				tableName: 'whitelist_entry',
 				rowId: created.id,
 				changes: { after: created },
-				description: `Email '${email}' adicionado à whitelist`
+				description: `Email '${email}' convidado para o sistema`
 			});
 			return created;
 		});
@@ -213,10 +268,10 @@ auth.post('/whitelist', async (c) => {
 
 auth.delete('/whitelist', async (c) => {
 	const current = c.get('user');
-	if (!current) return c.json({ error: 'Not authenticated' }, 401);
+	if (!current) return c.json({ error: 'Entre novamente para continuar' }, 401);
 	try {
 		const { id } = await c.req.json();
-		if (!id) return c.json({ error: 'ID is required' }, 400);
+		if (!id) return c.json({ error: 'Registro não informado' }, 400);
 
 		const deleted = await write(async (tx) => {
 			const [old] = await tx.delete(whitelistEntry).where(eq(whitelistEntry.id, id)).returning();
@@ -227,14 +282,14 @@ auth.delete('/whitelist', async (c) => {
 				tableName: 'whitelist_entry',
 				rowId: id,
 				changes: { before: old },
-				description: `Email '${old.email}' removido da whitelist`
+				description: `Email '${old.email}' teve o convite cancelado`
 			});
 			return old;
 		});
-		if (!deleted) return c.json({ error: 'Entry not found' }, 404);
+		if (!deleted) return c.json({ error: 'Registro não encontrado' }, 404);
 		return c.json({ success: true });
 	} catch {
-		return c.json({ error: 'Failed to delete entry' }, 500);
+		return c.json({ error: 'Não foi possível excluir' }, 500);
 	}
 });
 

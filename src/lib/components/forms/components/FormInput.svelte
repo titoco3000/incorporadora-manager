@@ -41,8 +41,9 @@
 				{disabled}
 				placeholder={field.label}
 				required={field.required}
+				allowCreate={field.allowCreate}
 				id={field.name}
-				style="padding: 0.5rem 0.75rem;"
+				style="padding: 0.5rem 0.75rem; min-height: 44px;"
 			/>
 		</div>
 	</div>
@@ -73,14 +74,14 @@
 	}
 
 	.field-label {
-		font-size: 0.875rem;
+		font-size: 1rem;
 		font-weight: 500;
 		display: block;
 	}
 
 	.input-container {
 		width: 100%;
-		font-size: 0.875rem;
+		font-size: 1rem;
 		line-height: 1.5;
 		background-color: var(--bg-color-3);
 		border: 1px solid light-dark(#b8b4b0, #d1d5db);

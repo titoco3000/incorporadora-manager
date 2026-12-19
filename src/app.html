@@ -1,17 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<script>
-			// Before the first paint, so a saved theme does not flash the other one.
+			// Before the first paint, so a saved theme or text size does not flash the other one.
 			try {
 				const theme = localStorage.getItem('theme');
 				if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+				const textSize = localStorage.getItem('textSize');
+				if (textSize) document.documentElement.dataset.textSize = textSize;
 			} catch {
 				/* storage blocked: follow the system */
 			}
 		</script>
+		<title>Incorporadora Costa Leste</title>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
