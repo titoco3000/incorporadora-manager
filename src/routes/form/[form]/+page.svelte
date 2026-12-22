@@ -7,7 +7,7 @@
 	import TransactionForm from '$lib/components/forms/forms/TransactionForm.svelte';
 	import TransactionTypeForm from '$lib/components/forms/forms/TransactionTypeForm.svelte';
 	import RecentTransactions from '$lib/components/RecentTransactions.svelte';
-	import { TrendingDown, TrendingUp } from 'lucide-svelte';
+	import { FileSpreadsheet, TrendingDown, TrendingUp } from 'lucide-svelte';
 
 	let { data } = $props();
 
@@ -24,14 +24,17 @@
 <main>
 	{#if data.form === 'income' || data.form === 'expense'}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->
-		<nav aria-label="Tipo de lançamento">
-			<a href="/form/expense" aria-current={data.form === 'expense' ? 'page' : undefined}>
-				<TrendingDown size={22} /> Despesa
-			</a>
-			<a href="/form/income" aria-current={data.form === 'income' ? 'page' : undefined}>
-				<TrendingUp size={22} /> Entrada
-			</a>
-		</nav>
+		<div class="top">
+			<nav aria-label="Tipo de lançamento">
+				<a href="/form/expense" aria-current={data.form === 'expense' ? 'page' : undefined}>
+					<TrendingDown size={22} /> Despesa
+				</a>
+				<a href="/form/income" aria-current={data.form === 'income' ? 'page' : undefined}>
+					<TrendingUp size={22} /> Entrada
+				</a>
+			</nav>
+			<a class="btn" href="/import"><FileSpreadsheet size={20} /> Importar Excel</a>
+		</div>
 		{#key data.form}
 			<TransactionForm kind={data.form} />
 		{/key}
@@ -48,10 +51,20 @@
 		max-width: 964px;
 		padding: 1.5rem;
 	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.5rem;
+		margin-bottom: 1rem;
+	}
+	.top .btn {
+		flex: 0 1 auto;
+		min-height: 52px;
+	}
 	nav {
 		display: flex;
+		flex: 1 1 18rem;
 		gap: 0.5rem;
-		margin-bottom: 1rem;
 	}
 	nav a {
 		display: flex;

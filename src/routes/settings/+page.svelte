@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { request } from '$lib/api';
-	import { ChevronRight, History, LogOut, Shield, Tags } from 'lucide-svelte';
+	import { ChevronRight, LogOut, Shield, Tags } from 'lucide-svelte';
 
 	// Both are applied before the first paint by the script in app.html
 	const root = document.documentElement;
@@ -32,12 +32,6 @@
 			icon: Shield,
 			label: 'Usuários e acesso',
 			text: 'Quem pode entrar no sistema'
-		},
-		{
-			href: '/history',
-			icon: History,
-			label: 'Histórico',
-			text: 'Tudo que foi alterado, e desfazer alterações'
 		}
 	];
 

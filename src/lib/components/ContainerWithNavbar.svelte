@@ -1,6 +1,15 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Building2, FileText, HandCoins, House, Plus, Settings, Users } from 'lucide-svelte';
+	import {
+		Building2,
+		FileText,
+		HandCoins,
+		History,
+		House,
+		Plus,
+		Settings,
+		Users
+	} from 'lucide-svelte';
 	import ContainerWithMenu from './ContainerWithMenu.svelte';
 	import CompanyHeader from './CompanyHeader.svelte';
 	import PageButton from './PageButton.svelte';
@@ -43,11 +52,12 @@
 			</PageButton>
 			<PageButton onclick={startOver} href="/table/contract" icon={FileText}>Contratos</PageButton>
 			<PageButton onclick={startOver} href="/table/building" icon={Building2}>Imóveis</PageButton>
+			<PageButton onclick={startOver} href="/history" icon={History}>Histórico</PageButton>
 			<PageButton
 				onclick={startOver}
 				href="/settings"
 				icon={Settings}
-				match={['/table/transaction-type', '/users', '/history']}
+				match={['/table/transaction-type', '/users']}
 			>
 				Configurações
 			</PageButton>

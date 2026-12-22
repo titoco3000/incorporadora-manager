@@ -15,6 +15,7 @@
 		"lint": "prettier --check . && eslint ."
 	},
 	"devDependencies": {
+		"@aws-sdk/client-bedrock-runtime": "^3.1196.0",
 		"@aws-sdk/client-ssm": "^3.1176.0",
 		"@aws-sdk/dsql-signer": "^3.1176.0",
 		"@eslint/compat": "^1.4.0",
@@ -46,6 +47,7 @@
 		"vite": "^7.2.6"
 	},
 	"dependencies": {
-		"lucide-svelte": "^0.562.0"
+		"lucide-svelte": "^0.562.0",
+		"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
 	}
 }

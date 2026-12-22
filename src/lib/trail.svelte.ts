@@ -38,9 +38,12 @@ export function screenOf(path: string): Screen {
 	if (section === 'company') {
 		return { key: path, label: 'Ficha da empresa', parent: '/table/company' };
 	}
+	if (section === 'import') {
+		return { key: path, label: 'Importar Excel', parent: '/form/expense' };
+	}
 	if (section === 'settings') return { key: path, label: 'Configurações' };
 	if (section === 'users') return { key: path, label: 'Usuários e acesso', parent: '/settings' };
-	if (section === 'history') return { key: path, label: 'Histórico', parent: '/settings' };
+	if (section === 'history') return { key: path, label: 'Histórico' };
 	return { key: path, label: 'Página', parent: '/' };
 }
 

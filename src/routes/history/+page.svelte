@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import { describeEntry } from '$lib/history';
+	import { describeEntry, importedRows } from '$lib/history';
 	import { emptyLookups, loadLookups } from '$lib/tables';
 	import { showToast } from '$lib/toast.svelte';
-	import { ChevronLeft, ChevronRight, Clock, RotateCcw, Check } from 'lucide-svelte';
+	import { ChevronDown, ChevronLeft, ChevronRight, Clock, RotateCcw, Check } from 'lucide-svelte';
 
 	let data = $state<Awaited<ReturnType<typeof api.history.get>> | null>(null);
 	let lookups = $state.raw(emptyLookups());
@@ -19,7 +19,8 @@
 
 	async function loadHistory(p?: number) {
 		if (p !== undefined) page = p;
-		loading = true;
+		// Only the first time and between pages: after an undo the open list stays open
+		loading = !data || p !== undefined;
 		error = '';
 		try {
 			[data, lookups] = await Promise.all([api.history.get(page, limit), loadLookups()]);
@@ -46,6 +47,21 @@
 		} finally {
 			undoingId = null;
 			redoingId = null;
+		}
+	}
+
+	let undoingRow = $state('');
+
+	async function handleUndoRow(entryId: number, table: string, rowId: number, gone: boolean) {
+		undoingRow = `${table} ${rowId}`;
+		try {
+			await api.history.undoRow(entryId, table, rowId);
+			await loadHistory();
+			showToast(gone ? 'Refeito.' : 'Desfeito.');
+		} catch (e) {
+			showToast((e as Error).message, { type: 'error' });
+		} finally {
+			undoingRow = '';
 		}
 	}
 
@@ -86,6 +102,9 @@
 		<div class="timeline">
 			{#each entries as entry (entry.id)}
 				{@const text = describeEntry(entry, lookups)}
+				{@const imported = importedRows(entry, lookups)}
+				{@const missing = Object.values(entry.missing ?? {}).flat().length}
+				{@const count = imported.reduce((n, group) => n + group.rows.length, 0)}
 				<div class="entry" class:undone={!!entry.undoneAt}>
 					<div class="timeline-marker" class:marker-undone={!!entry.undoneAt}>
 						{#if entry.undoneAt}
@@ -107,6 +126,42 @@
 							{#each text.lines as line (line)}
 								<p class="description">{line}</p>
 							{/each}
+							{#if count}
+								<details class="dropdown">
+									<summary>
+										<span>
+											{count === 1 ? 'Ver o registro' : `Ver os ${count} registros`}
+											{#if missing}({missing} {missing === 1 ? 'desfeito' : 'desfeitos'}){/if}
+										</span>
+										<ChevronDown size={20} />
+									</summary>
+									<div class="panel">
+										{#each imported as group (group.title)}
+											<h2>{group.title} ({group.rows.length})</h2>
+											<ul>
+												{#each group.rows as row (row.id)}
+													{@const gone = !!entry.missing?.[group.table]?.includes(row.id)}
+													<li class:gone>
+														<span>{row.text}</span>
+														<strong>{row.value}</strong>
+														{#if entry.missing}
+															<button
+																class="undo-btn"
+																disabled={!!undoingRow}
+																aria-label="{gone ? 'Refazer' : 'Desfazer'}: {row.text}"
+																onclick={() => handleUndoRow(entry.id, group.table, row.id, gone)}
+															>
+																<RotateCcw size={14} />
+																{gone ? 'Refazer' : 'Desfazer'}
+															</button>
+														{/if}
+													</li>
+												{/each}
+											</ul>
+										{/each}
+									</div>
+								</details>
+							{/if}
 							<p class="user">
 								<Clock size={12} />
 								{entry.userName ?? entry.userEmail}
@@ -277,6 +332,82 @@
 	.description {
 		font-size: 1rem;
 		margin: 0 0 0.25rem 0;
+	}
+	.dropdown {
+		margin: 0.5rem 0 0.75rem;
+		border: 1px solid var(--border-color-2);
+		border-radius: 0.375rem;
+		overflow: hidden;
+	}
+	.dropdown summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		min-height: 44px;
+		padding: 0.35rem 0.75rem;
+		cursor: pointer;
+		list-style: none;
+	}
+	.dropdown summary::-webkit-details-marker {
+		display: none;
+	}
+	.dropdown summary:hover {
+		background: var(--bg-color-3);
+	}
+	.dropdown summary:focus-visible {
+		outline-offset: -3px;
+	}
+	.dropdown summary :global(svg) {
+		flex-shrink: 0;
+		transition: transform 0.15s;
+	}
+	.dropdown[open] summary :global(svg) {
+		transform: rotate(180deg);
+	}
+	.panel {
+		max-height: 24rem;
+		overflow-y: auto;
+		border-top: 1px solid var(--border-color-1);
+	}
+	.panel h2 {
+		position: sticky;
+		top: 0;
+		padding: 0.5rem 0.75rem;
+		background: var(--bg-color-3);
+		font-size: 1rem;
+	}
+	.panel ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.panel li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 1rem;
+		padding: 0.5rem 0.75rem;
+		border-top: 1px solid var(--border-color-1);
+	}
+	.panel li.gone span,
+	.panel li.gone strong {
+		opacity: 0.6;
+		text-decoration: line-through;
+	}
+	.panel li span {
+		flex: 1 1 14rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.panel li strong {
+		margin-left: auto;
+		white-space: nowrap;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.dropdown summary :global(svg) {
+			transition: none;
+		}
 	}
 	.user {
 		font-size: 0.9rem;

@@ -162,17 +162,30 @@ export const api = {
 		post: (data: { email: string }) => apiFetch('/api/auth/whitelist', 'POST', data),
 		delete: (id: number) => apiFetch('/api/auth/whitelist', 'DELETE', { id })
 	},
+	import: {
+		entities: (sheet: string) => apiFetch('/api/import/entities', 'POST', { sheet }),
+		transactions: (sheet: string, entities: unknown, rows: string) =>
+			apiFetch('/api/import/transactions', 'POST', { sheet, entities, rows }),
+		save: (data: Record<string, unknown>): Promise<{ historyId: number; count: number }> =>
+			apiFetch('/api/import', 'POST', data)
+	},
 	history: {
 		get: (
 			page = 1,
 			limit = 50
 		): Promise<{
-			entries: (HistoryEntry & { userName: string | null; userEmail: string })[];
+			entries: (HistoryEntry & {
+				userName: string | null;
+				userEmail: string;
+				missing?: Record<string, number[]>; // of an import: rows no longer registered
+			})[];
 			total: number;
 			page: number;
 			limit: number;
 			totalPages: number;
 		}> => apiFetch(`/api/history?page=${page}&limit=${limit}`),
-		undo: (id: number) => apiFetch(`/api/history/${id}/undo`, 'POST')
+		undo: (id: number) => apiFetch(`/api/history/${id}/undo`, 'POST'),
+		undoRow: (id: number, table: string, rowId: number) =>
+			apiFetch(`/api/history/${id}/undo-row`, 'POST', { table, rowId })
 	}
 };

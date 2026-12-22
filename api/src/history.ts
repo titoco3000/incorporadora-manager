@@ -1,7 +1,7 @@
-import { eq, getTableColumns } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, isNull, notLike } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
 import { historyEntry } from './db/schema.ts';
-import type { Tx } from './db/index.ts';
+import { db, type Tx } from './db/index.ts';
 
 const schemaMap: Record<string, any> = {
 	transaction_type: schema.transactionType,
@@ -42,18 +42,116 @@ function revive(table: any, row: Record<string, any>) {
 	return out;
 }
 
+// An import is one entry with every row it created, by table. This order respects the references.
+const importOrder = [
+	'transaction_type',
+	'building',
+	'company',
+	'contact',
+	'contract',
+	'transaction'
+];
+
+async function undoImport(tx: Tx, saved: Record<string, any[]>) {
+	const removed: Record<string, any[]> = {};
+	for (const name of [...importOrder].reverse()) {
+		const ids = (saved[name] ?? []).map((row) => row.id);
+		if (!ids.length) continue;
+		const table = schemaMap[name];
+		removed[name] = await tx.delete(table).where(inArray(table.id, ids)).returning();
+	}
+	return removed;
+}
+
+async function redoImport(tx: Tx, saved: Record<string, any[]>) {
+	for (const name of importOrder) {
+		if (saved[name]?.length) await tx.insert(schemaMap[name]).values(saved[name]);
+	}
+}
+
+// Rows of an import that are no longer registered, by table: undone one by one, or deleted.
+export async function missingFromImport(saved: Record<string, any[]>) {
+	const missing: Record<string, number[]> = {};
+	await Promise.all(
+		importOrder.map(async (name) => {
+			const ids: number[] = (saved[name] ?? []).map((row) => row.id);
+			if (!ids.length) return;
+			const table = schemaMap[name];
+			const rows = await db.select({ id: table.id }).from(table).where(inArray(table.id, ids));
+			const existing = new Set(rows.map((r) => r.id));
+			missing[name] = ids.filter((id) => !existing.has(id));
+		})
+	);
+	return missing;
+}
+
+// Undoes one row of an import, or brings it back. It is the same as deleting the record in its own
+// page, so it has its own history entry, and either place can bring it back.
+export async function undoImportRow(
+	tx: Tx,
+	entryId: number,
+	tableName: string,
+	rowId: number,
+	userId: number
+) {
+	const [entry] = await tx.select().from(historyEntry).where(eq(historyEntry.id, entryId));
+	const saved = (entry?.changes as Record<string, any> | null)?.after?.[tableName];
+	if (entry?.tableName !== 'import' || !importOrder.includes(tableName)) {
+		throw new Error('Registro não encontrado');
+	}
+	if (!saved?.some((row: any) => row.id === rowId)) throw new Error('Registro não encontrado');
+	if (entry.undoneAt) throw new Error('A importação inteira já foi desfeita');
+
+	const table = schemaMap[tableName];
+	const [old] = await tx.delete(table).where(eq(table.id, rowId)).returning();
+	if (old) {
+		await recordHistory(tx, {
+			userId,
+			action: 'DELETE',
+			tableName,
+			rowId,
+			changes: { before: old },
+			description: `Registro #${rowId} removido da importação`
+		});
+		return;
+	}
+	const [deletion] = await tx
+		.select()
+		.from(historyEntry)
+		.where(
+			and(
+				eq(historyEntry.tableName, tableName),
+				eq(historyEntry.rowId, rowId),
+				eq(historyEntry.action, 'DELETE'),
+				isNull(historyEntry.undoneAt),
+				notLike(historyEntry.description, 'UNDO:%'),
+				notLike(historyEntry.description, 'REDO:%')
+			)
+		)
+		.orderBy(desc(historyEntry.id))
+		.limit(1);
+	if (!deletion) throw new Error('Não foi possível refazer este registro');
+	await undoEntry(tx, deletion.id, userId);
+}
+
 export async function undoEntry(tx: Tx, entryId: number, userId: number) {
 	const [entry] = await tx.select().from(historyEntry).where(eq(historyEntry.id, entryId));
 	if (!entry) throw new Error('Registro não encontrado');
 
+	const isImport = entry.tableName === 'import';
 	const table = schemaMap[entry.tableName];
-	if (!table) throw new Error('Este registro não pode ser desfeito');
+	if (!table && !isImport) throw new Error('Este registro não pode ser desfeito');
 
 	const changes = entry.changes as Record<string, any>;
 
 	if (entry.undoneAt) {
 		switch (entry.action) {
 			case 'CREATE': {
+				if (isImport) {
+					// Only what the undo took away: rows removed one by one before it stay removed
+					await redoImport(tx, changes.removed ?? changes.after);
+					break;
+				}
 				const [inserted] = await tx.insert(table).values(revive(table, changes.after)).returning();
 				if (!inserted) throw new Error('Falha ao refazer');
 				break;
@@ -93,6 +191,14 @@ export async function undoEntry(tx: Tx, entryId: number, userId: number) {
 
 	switch (entry.action) {
 		case 'CREATE': {
+			if (isImport) {
+				const removed = await undoImport(tx, changes.after);
+				await tx
+					.update(historyEntry)
+					.set({ changes: { ...changes, removed } })
+					.where(eq(historyEntry.id, entryId));
+				break;
+			}
 			const [deleted] = await tx.delete(table).where(eq(table.id, entry.rowId)).returning();
 			if (!deleted) throw new Error('Este registro não existe mais, não dá para desfazer');
 			break;

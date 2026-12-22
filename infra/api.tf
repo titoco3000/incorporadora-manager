@@ -14,7 +14,7 @@ resource "aws_ssm_parameter" "jwt_secret" {
 
 data "archive_file" "api" {
   type        = "zip"
-  source_file = "${path.module}/../api/dist/index.mjs"
+  source_dir  = "${path.module}/../api/dist"
   output_path = "${path.module}/.terraform/api-${local.env}.zip"
 }
 
@@ -58,6 +58,15 @@ resource "aws_iam_role_policy" "api" {
         Effect   = "Allow"
         Action   = "ssm:GetParameter"
         Resource = aws_ssm_parameter.jwt_secret.arn
+      },
+      {
+        # The model that reads imported spreadsheets (api/src/interpret.ts)
+        Effect = "Allow"
+        Action = "bedrock:InvokeModel"
+        Resource = [
+          "arn:aws:bedrock:*:${local.account_id}:inference-profile/global.amazon.ergo-1.0",
+          "arn:aws:bedrock:*::foundation-model/amazon.ergo-1.0"
+        ]
       }
     ]
   })
@@ -70,7 +79,7 @@ resource "aws_lambda_function" "api" {
   architectures    = ["arm64"]
   handler          = "index.handler"
   memory_size      = 512 # bcrypt is CPU-bound; CPU scales with memory
-  timeout          = 15
+  timeout          = 60  # reading a spreadsheet with Bedrock
   filename         = data.archive_file.api.output_path
   source_code_hash = data.archive_file.api.output_base64sha256
 

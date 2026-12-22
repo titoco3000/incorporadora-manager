@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import { count, desc, eq } from 'drizzle-orm';
 import { db, write } from '../db/index.ts';
 import { historyEntry, user } from '../db/schema.ts';
-import { undoEntry } from '../history.ts';
+import { getDbErrorMessage } from '../db/errors.ts';
+import { missingFromImport, undoEntry, undoImportRow } from '../history.ts';
 import type { Env } from '../env.ts';
 
 const app = new Hono<Env>();
@@ -14,7 +15,7 @@ app.get('/', async (c) => {
 		const offset = (page - 1) * limit;
 
 		const [{ total }] = await db.select({ total: count() }).from(historyEntry);
-		const entries = await db
+		const rows = await db
 			.select({
 				id: historyEntry.id,
 				userId: historyEntry.userId,
@@ -35,6 +36,21 @@ app.get('/', async (c) => {
 			.limit(limit)
 			.offset(offset);
 
+		// For the lines of an import: which ones can be undone, and which ones already were
+		const entries = await Promise.all(
+			rows.map(async (entry) => {
+				if (
+					entry.tableName !== 'import' ||
+					entry.undoneAt ||
+					/^(UNDO|REDO):/.test(entry.description)
+				) {
+					return entry;
+				}
+				const { after } = entry.changes as { after: Record<string, any[]> };
+				return { ...entry, missing: await missingFromImport(after) };
+			})
+		);
+
 		return c.json({ entries, total, page, limit, totalPages: Math.ceil(total / limit) });
 	} catch {
 		return c.json({ error: 'Não foi possível carregar o histórico' }, 500);
@@ -49,7 +65,28 @@ app.post('/:id/undo', async (c) => {
 		await write((tx) => undoEntry(tx, id, userId));
 		return c.json({ success: true });
 	} catch (err) {
-		return c.json({ error: (err as Error).message }, 400);
+		return c.json({ error: getDbErrorMessage(err) ?? (err as Error).message }, 400);
+	}
+});
+
+// One line of an import: undoes it, or brings it back
+app.post('/:id/undo-row', async (c) => {
+	const userId = c.get('user')!.userId;
+	const id = parseInt(c.req.param('id'));
+	const { table, rowId } = await c.req.json().catch(() => ({}));
+	if (isNaN(id) || typeof table !== 'string' || !Number.isInteger(rowId)) {
+		return c.json({ error: 'Registro inválido' }, 400);
+	}
+	try {
+		await write((tx) => undoImportRow(tx, id, table, rowId, userId));
+		return c.json({ success: true });
+	} catch (err) {
+		if ((((err as any)?.cause ?? err) as any)?.code === '23503') {
+			const error =
+				'Este registro está ligado a outros, como uma empresa e as transações dela. Desfaça ou refaça os outros primeiro.';
+			return c.json({ error }, 400);
+		}
+		return c.json({ error: getDbErrorMessage(err) ?? (err as Error).message }, 400);
 	}
 });
 

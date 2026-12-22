@@ -11,6 +11,7 @@ import transactions from './routes/transactions.ts';
 import table from './routes/table.ts';
 import history from './routes/history.ts';
 import pages from './routes/pages.ts';
+import importRoutes from './routes/import.ts';
 import type { Env } from './env.ts';
 
 const { company, contact } = schema;
@@ -56,6 +57,7 @@ app.route('/auth', auth);
 app.route('/transactions', transactions);
 app.route('/table', table);
 app.route('/history', history);
+app.route('/import', importRoutes);
 app.route('/', pages);
 
 app.route(

@@ -35,8 +35,9 @@ install:
 	terraform -chdir=infra workspace select -or-create prod
 
 # Site + local API + Postgres 17 in docker (data kept in the incorporadora-pgdata volume).
+# The AWS profile is only for reading spreadsheets with Bedrock (Importar Excel).
 run: db-migrate
-	bun run --watch api/dev.ts & API=$$!; trap "kill $$API" EXIT INT TERM; bun run dev -- --open
+	AWS_PROFILE=$(PROFILE) bun run --watch api/dev.ts & API=$$!; trap "kill $$API" EXIT INT TERM; bun run dev -- --open
 
 db-start:
 	@test -f .env || cp .env.example .env
@@ -92,8 +93,11 @@ copy-prod-dev:
 # --- AWS deploy: make plan|output|deploy dev|prod ---
 
 # Lambda bundle (everything bundled: the Lambda runtime's SDK may not include dsql-signer).
+# Split, so the Bedrock library is read only when someone imports a spreadsheet.
 build-api:
-	bun build api/src/handler.ts --target=node --format=esm --outfile=api/dist/index.mjs
+	rm -rf api/dist
+	bun build api/src/handler.ts --target=node --format=esm --splitting --outdir=api/dist \
+		--entry-naming=index.mjs --chunk-naming='[name]-[hash].mjs'
 
 plan: need-env build-api
 	$(TF) plan

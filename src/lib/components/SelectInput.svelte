@@ -3,7 +3,7 @@
 	import { Plus } from 'lucide-svelte';
 
 	interface Option {
-		id: number;
+		id: number | string; // text for what is not registered yet (import page)
 		name: string;
 	}
 

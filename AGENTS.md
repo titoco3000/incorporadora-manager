@@ -43,7 +43,8 @@ api/src/
   app.ts             - Hono app: auth middleware and routes
   db/                - Drizzle schema, client, error mapping
   routes/            - One file per resource; crud.ts is the generic one, pages.ts the home page data
-  history.ts         - History recording and undo
+  history.ts         - History recording and undo (an import is one entry with all its rows)
+  interpret.ts       - Reads spreadsheets with Amazon Ergo on Bedrock (prompts and answer format)
 src/
   app.css            - Theme colors, text size, shared .btn styles
   lib/
@@ -53,6 +54,7 @@ src/
     toast.svelte.ts  - Notifications, with undo
     trail.svelte.ts  - The way back ("Voltar" button)
     history.ts       - History entries as readable text
+    spreadsheet.ts   - Imported Excel files: cells, and what the model understood as rows to review
     types/           - Shared TypeScript types
     components/      - Reusable Svelte components
   routes/
@@ -60,6 +62,7 @@ src/
     form/[form]/     - Registration forms
     table/[table]/   - Tables
     company/[id]/    - One company: totals, contacts, contracts, last transactions
+    import/          - Import an Excel file: review, correct, remove, then save
     settings/        - Text size, theme, links to the rarely used pages
     history/, users/ - History; who has access and invites
     report/          - Redirects from the old reports to filtered tables
