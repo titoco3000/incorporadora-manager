@@ -1,6 +1,7 @@
 // /api/import — spreadsheets: what is in them (nothing is saved), and saving what was confirmed.
-import { Hono } from 'hono';
-import { write, type Tx } from '../db/index.ts';
+import { Hono, type Context } from 'hono';
+import { desc, eq, sql } from 'drizzle-orm';
+import { db, write, type Tx } from '../db/index.ts';
 import * as schema from '../db/schema.ts';
 import { getDbErrorMessage } from '../db/errors.ts';
 import { recordHistory } from '../history.ts';
@@ -17,12 +18,17 @@ const MAX_ROWS = 2_000; // DSQL: at most 3,000 rows modified per transaction
 const TOO_BIG = 'O arquivo é muito grande. Divida em arquivos menores.';
 const UNREADABLE = 'Não foi possível entender o arquivo. Tente de novo.';
 
+function readingOf(c: Context<Env>, body: { reading?: unknown; fileName?: unknown }) {
+	const text = (value: unknown) => String(value ?? '').slice(0, 200);
+	return { id: text(body.reading), fileName: text(body.fileName), userId: c.get('user')!.userId };
+}
+
 app.post('/entities', async (c) => {
-	const { sheet } = await c.req.json();
+	const { sheet, ...body } = await c.req.json();
 	if (typeof sheet !== 'string' || !sheet) return c.json({ error: 'O arquivo está vazio' }, 400);
 	if (sheet.length > MAX_TEXT) return c.json({ error: TOO_BIG }, 400);
 	try {
-		return c.json(await (await interpret()).readEntities(sheet));
+		return c.json(await (await interpret()).readEntities(readingOf(c, body), sheet));
 	} catch (error) {
 		console.error(error);
 		return c.json({ error: UNREADABLE }, 502);
@@ -30,17 +36,48 @@ app.post('/entities', async (c) => {
 });
 
 app.post('/transactions', async (c) => {
-	const { sheet, entities, rows } = await c.req.json();
+	const { sheet, entities, rows, ...body } = await c.req.json();
 	if (typeof sheet !== 'string' || typeof rows !== 'string') {
 		return c.json({ error: UNREADABLE }, 400);
 	}
 	if (sheet.length > MAX_TEXT) return c.json({ error: TOO_BIG }, 400);
 	try {
-		return c.json(await (await interpret()).readTransactions(sheet, entities, rows));
+		const { readTransactions } = await interpret();
+		return c.json(await readTransactions(readingOf(c, body), sheet, entities, rows));
 	} catch (error) {
 		console.error(error);
 		return c.json({ error: UNREADABLE }, 502);
 	}
+});
+
+// What reading the files cost, in US dollars: by month and by file, latest first.
+app.get('/cost', async (c) => {
+	const { aiUsage, user } = schema;
+	const cost = sql<number>`sum(${aiUsage.cost})::float`;
+	const month = sql<string>`substr((${aiUsage.createdAt} - interval '3 hours')::text, 1, 7)`; // Brazil
+	const [months, readings] = await Promise.all([
+		db
+			.select({ month, cost, files: sql<number>`count(distinct ${aiUsage.reading})::int` })
+			.from(aiUsage)
+			.groupBy(month)
+			.orderBy(desc(month))
+			.limit(12),
+		db
+			.select({
+				id: aiUsage.reading,
+				fileName: sql<string>`max(${aiUsage.fileName})`,
+				person: sql<string | null>`max(coalesce(${user.name}, ${user.email}))`,
+				date: sql<string>`(min(${aiUsage.createdAt}) - interval '3 hours')::text`,
+				calls: sql<number>`count(*)::int`,
+				cost
+			})
+			.from(aiUsage)
+			.leftJoin(user, eq(user.id, aiUsage.userId))
+			.groupBy(aiUsage.reading)
+			.orderBy(desc(sql`min(${aiUsage.createdAt})`))
+			.limit(50)
+	]);
+	return c.json({ months, readings });
 });
 
 // --- Saving ---

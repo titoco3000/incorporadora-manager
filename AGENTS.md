@@ -64,6 +64,7 @@ src/
     company/[id]/    - One company: totals, contacts, contracts, last transactions
     import/          - Import an Excel file: review, correct, remove, then save
     settings/        - Text size, theme, links to the rarely used pages
+    ai-cost/         - What reading the imported files cost (table ai_usage)
     history/, users/ - History; who has access and invites
     report/          - Redirects from the old reports to filtered tables
     register/, confirm-password/

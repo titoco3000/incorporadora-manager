@@ -163,9 +163,26 @@ export const api = {
 		delete: (id: number) => apiFetch('/api/auth/whitelist', 'DELETE', { id })
 	},
 	import: {
-		entities: (sheet: string) => apiFetch('/api/import/entities', 'POST', { sheet }),
-		transactions: (sheet: string, entities: unknown, rows: string) =>
-			apiFetch('/api/import/transactions', 'POST', { sheet, entities, rows }),
+		// `reading`: one id for all the requests of a file, to know what it cost
+		entities: (reading: { reading: string; fileName: string }, sheet: string) =>
+			apiFetch('/api/import/entities', 'POST', { ...reading, sheet }),
+		transactions: (
+			reading: { reading: string; fileName: string },
+			sheet: string,
+			entities: unknown,
+			rows: string
+		) => apiFetch('/api/import/transactions', 'POST', { ...reading, sheet, entities, rows }),
+		cost: (): Promise<{
+			months: { month: string; cost: number; files: number }[];
+			readings: {
+				id: string;
+				fileName: string;
+				person: string | null;
+				date: string;
+				calls: number;
+				cost: number;
+			}[];
+		}> => apiFetch('/api/import/cost?'),
 		save: (data: Record<string, unknown>): Promise<{ historyId: number; count: number }> =>
 			apiFetch('/api/import', 'POST', data)
 	},

@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { request } from '$lib/api';
-	import { ChevronRight, LogOut, Shield, Tags } from 'lucide-svelte';
+	import { ChevronRight, CircleDollarSign, LogOut, Shield, Tags } from 'lucide-svelte';
 
 	// Both are applied before the first paint by the script in app.html
 	const root = document.documentElement;
@@ -32,6 +32,12 @@
 			icon: Shield,
 			label: 'Usuários e acesso',
 			text: 'Quem pode entrar no sistema'
+		},
+		{
+			href: '/ai-cost',
+			icon: CircleDollarSign,
+			label: 'Custo da IA',
+			text: 'Quanto custou ler as planilhas em Importar Excel'
 		}
 	];
 

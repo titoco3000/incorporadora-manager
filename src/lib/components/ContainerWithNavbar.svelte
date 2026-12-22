@@ -57,7 +57,7 @@
 				onclick={startOver}
 				href="/settings"
 				icon={Settings}
-				match={['/table/transaction-type', '/users']}
+				match={['/table/transaction-type', '/users', '/ai-cost']}
 			>
 				Configurações
 			</PageButton>

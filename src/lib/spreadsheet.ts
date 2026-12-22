@@ -175,9 +175,10 @@ export async function interpretFile(
 ): Promise<ImportResult> {
 	onprogress({ step: 'open' });
 	const book = await readFile(file);
+	const reading = { reading: crypto.randomUUID(), fileName: file.name };
 	onprogress({ step: 'entities' });
 	const [found, companies, buildings, types, transactions] = await Promise.all([
-		twice(() => api.import.entities(toText(book, samples(book.lines)))),
+		twice(() => api.import.entities(reading, toText(book, samples(book.lines)))),
 		api.companies.get(),
 		api.buildings.get(),
 		api.transactionTypes.get(),
@@ -225,7 +226,7 @@ export async function interpretFile(
 				[...around, ...chunk].sort((a, b) => a.row - b.row)
 			);
 			const rows = chunk.map((l) => `${l.sheet}!${l.row}`).join(', ');
-			const answer = await twice(() => api.import.transactions(text, entities, rows));
+			const answer = await twice(() => api.import.transactions(reading, text, entities, rows));
 			answers[index] = answer.transactions;
 			done += chunk.length;
 			progress();

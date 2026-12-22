@@ -145,3 +145,18 @@ export const transaction = pgTable(
 	},
 	(t) => [unique('document_company_unique').on(t.document, t.companyId)]
 );
+
+// What each call to the language model used (Importar Excel). Calls of one file share `reading`.
+// `cost` is kept as calculated at the time, in US dollars, so a new price does not change the past.
+// Not a reference to user: this table stays out of the copies between databases.
+export const aiUsage = pgTable('ai_usage', {
+	id: id(),
+	reading: text('reading').notNull(),
+	fileName: text('file_name').notNull(),
+	userId: int('user_id').notNull(),
+	model: text('model').notNull(),
+	inputTokens: int('input_tokens').notNull(), // all of them, read from the cache or not
+	outputTokens: int('output_tokens').notNull(),
+	cost: numeric('cost', { precision: 12, scale: 6 }).notNull(),
+	createdAt: timestamp('created_at').defaultNow().notNull()
+});

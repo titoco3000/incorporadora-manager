@@ -22,7 +22,7 @@ const TABLES = [
 	'history_entry'
 ];
 const BATCH = 500; // rows per insert transaction (DSQL limit: 3,000 modified rows)
-const IGNORED_SOURCE_TABLES = new Set(['_migrations', '__drizzle_migrations']);
+const IGNORED_SOURCE_TABLES = new Set(['_migrations', '__drizzle_migrations', 'ai_usage']);
 
 const USAGE = 'bun scripts/copy.ts railway|local|prod|dev local|prod|dev [--check] [--yes]';
 const from = parseDatabase(process.argv[2], USAGE);

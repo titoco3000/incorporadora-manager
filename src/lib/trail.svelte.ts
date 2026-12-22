@@ -43,6 +43,7 @@ export function screenOf(path: string): Screen {
 	}
 	if (section === 'settings') return { key: path, label: 'Configurações' };
 	if (section === 'users') return { key: path, label: 'Usuários e acesso', parent: '/settings' };
+	if (section === 'ai-cost') return { key: path, label: 'Custo da IA', parent: '/settings' };
 	if (section === 'history') return { key: path, label: 'Histórico' };
 	return { key: path, label: 'Página', parent: '/' };
 }

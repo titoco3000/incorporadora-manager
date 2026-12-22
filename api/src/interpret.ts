@@ -1,11 +1,25 @@
 // Reads spreadsheets with a language model on Amazon Bedrock. It never gives back an amount or a date:
 // it only says in which cell each one is, and the site copies them from the file.
-import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
+import {
+	BedrockRuntimeClient,
+	ConverseCommand,
+	type TokenUsage
+} from '@aws-sdk/client-bedrock-runtime';
 import { desc } from 'drizzle-orm';
-import { db } from './db/index.ts';
+import { db, write } from './db/index.ts';
 import * as schema from './db/schema.ts';
 
 const MODEL = 'global.amazon.ergo-1.0'; // needs no access request in AWS
+
+// US dollars per million tokens, global endpoint (AWS price list, December 2026). Change it with MODEL.
+const PRICE = { input: 1, cacheWrite: 1.25, cacheRead: 0.03, output: 3 };
+
+// Whose file is being read, to keep what it cost
+export interface Reading {
+	id: string;
+	fileName: string;
+	userId: number;
+}
 
 // Below the 60 s of the Lambda and of CloudFront, so the person gets our message and not theirs.
 const TIMEOUT = 55_000;
@@ -159,7 +173,34 @@ async function registered() {
 	});
 }
 
-async function ask(system: string, content: string, schema: object) {
+// Also for answers that end up not being used: they are charged too.
+async function recordUsage(reading: Reading, usage: TokenUsage | undefined) {
+	if (!usage) return;
+	const { inputTokens = 0, outputTokens = 0 } = usage;
+	const { cacheReadInputTokens: read = 0, cacheWriteInputTokens: written = 0 } = usage;
+	const cost =
+		inputTokens * PRICE.input +
+		written * PRICE.cacheWrite +
+		read * PRICE.cacheRead +
+		outputTokens * PRICE.output;
+	try {
+		await write((tx) =>
+			tx.insert(schema.aiUsage).values({
+				reading: reading.id,
+				fileName: reading.fileName,
+				userId: reading.userId,
+				model: MODEL,
+				inputTokens: inputTokens + read + written,
+				outputTokens,
+				cost: (cost / 1_000_000).toFixed(6)
+			})
+		);
+	} catch (error) {
+		console.error('AI usage not recorded', error); // the reading itself worked
+	}
+}
+
+async function ask(reading: Reading, system: string, content: string, answer: object) {
 	const response = await client.send(
 		new ConverseCommand({
 			modelId: MODEL,
@@ -170,28 +211,34 @@ async function ask(system: string, content: string, schema: object) {
 			outputConfig: {
 				textFormat: {
 					type: 'json_schema',
-					structure: { jsonSchema: { name: 'answer', schema: JSON.stringify(schema) } }
+					structure: { jsonSchema: { name: 'answer', schema: JSON.stringify(answer) } }
 				}
 			}
 		}),
 		{ abortSignal: AbortSignal.timeout(TIMEOUT) }
 	);
 	console.log('import', response.stopReason, JSON.stringify(response.usage));
+	await recordUsage(reading, response.usage);
 	if (response.stopReason !== 'end_turn') throw new Error(`Bedrock: ${response.stopReason}`);
 	const parts = response.output?.message?.content ?? [];
 	return JSON.parse(parts.map((part) => part.text ?? '').join(''));
 }
 
-export async function readEntities(sheet: string) {
+export async function readEntities(reading: Reading, sheet: string) {
 	const content = `<cadastrados>${await registered()}</cadastrados>\n<planilha>\n${sheet}\n</planilha>`;
-	return ask(ENTITIES, content, entitiesSchema);
+	return ask(reading, ENTITIES, content, entitiesSchema);
 }
 
 // `sheet` has the rows to read plus the ones around the transactions (titles, summaries).
-export async function readTransactions(sheet: string, entities: unknown, rows: string) {
+export async function readTransactions(
+	reading: Reading,
+	sheet: string,
+	entities: unknown,
+	rows: string
+) {
 	const content =
 		`<cadastrados>${await registered()}</cadastrados>\n` +
 		`<novos>${JSON.stringify(entities)}</novos>\n` +
 		`<planilha>\n${sheet}\n</planilha>\nLinhas pedidas: ${rows}`;
-	return ask(TRANSACTIONS, content, transactionsSchema);
+	return ask(reading, TRANSACTIONS, content, transactionsSchema);
 }
