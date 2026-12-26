@@ -6,7 +6,7 @@
 	import TransactionForm from '$lib/components/forms/forms/TransactionForm.svelte';
 	import TransactionTypeForm from '$lib/components/forms/forms/TransactionTypeForm.svelte';
 	import RecentTransactions from '$lib/components/RecentTransactions.svelte';
-	import { FileSpreadsheet, TrendingDown, TrendingUp } from 'lucide-svelte';
+	import { FileSpreadsheet, FileText, TrendingDown, TrendingUp } from 'lucide-svelte';
 
 	let { data } = $props();
 
@@ -42,6 +42,12 @@
 		{/key}
 	{:else}
 		{@const Form = formMap[data.form]}
+		{#if data.form === 'contract'}
+			<div class="top">
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+				<a class="btn" href="/import"><FileText size={20} /> Preencher com o PDF do contrato</a>
+			</div>
+		{/if}
 		<Form />
 	{/if}
 </main>

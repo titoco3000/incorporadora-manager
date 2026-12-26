@@ -2,7 +2,7 @@
 // copies amounts and dates straight from the cells.
 import { api, load } from '$lib/api';
 import { normalize } from '$lib/format';
-import type { Building, Company, Transaction, TransactionType } from '$lib/types/api';
+import type { Building, Company, Contract, Transaction, TransactionType } from '$lib/types/api';
 
 export type ImportTable =
 	| 'companies'
@@ -21,20 +21,25 @@ export interface ImportItem {
 	row: string; // where it is in the file: '12', or 'Aba 12' if there are several sheets
 	position: number; // to keep the order of the file
 	source: string; // what the file has in that row
-	sameAs: number | null; // what is new in the file is this one, already registered
+	sameAs: number | string | null; // what is new in the file is this one: its id, or key if also new
 	moved: { item: ImportItem; field: string }[]; // what used it before that
 	removed: boolean;
+	// Of a contract in PDF: the words a value came from, or null if it has to be checked by the person
+	file?: File; // the PDF of a contract
+	from?: string[]; // 'contrato.pdf, página 2', when there are several files
+	quotes?: { label: string; text: string | null }[];
 }
 
 export interface Registered {
 	companies: Company[];
 	buildings: Building[];
 	types: TransactionType[];
+	contracts: Contract[];
 	transactions: Transaction[];
 }
 
 export interface Progress {
-	step: 'open' | 'entities' | 'transactions';
+	step: 'files' | 'open' | 'scan' | 'entities' | 'transactions'; // 'scan': only contracts with scanned pages; 'files': several of them
 	found?: string; // '4 empresas, 7 imóveis'
 	done?: number;
 	total?: number;
@@ -44,6 +49,7 @@ export interface ImportResult {
 	items: ImportItem[];
 	registered: Registered;
 	unused: string[]; // rows with a date and an amount that became nothing
+	warnings?: string[];
 }
 
 interface Line {
@@ -161,7 +167,7 @@ function samples(lines: Line[]): Line[] {
 	});
 }
 
-async function twice<T>(action: () => Promise<T>): Promise<T> {
+export async function twice<T>(action: () => Promise<T>): Promise<T> {
 	try {
 		return await action();
 	} catch {
@@ -177,14 +183,15 @@ export async function interpretFile(
 	const book = await readFile(file);
 	const reading = { reading: crypto.randomUUID(), fileName: file.name };
 	onprogress({ step: 'entities' });
-	const [found, companies, buildings, types, transactions] = await Promise.all([
+	const [found, companies, buildings, types, contracts, transactions] = await Promise.all([
 		twice(() => api.import.entities(reading, toText(book, samples(book.lines)))),
 		api.companies.get(),
 		api.buildings.get(),
 		api.transactionTypes.get(),
+		load<Contract[]>('/api/contracts'),
 		load<Transaction[]>('/api/transactions') // not from the cache: it decides what is repeated
 	]);
-	const registered: Registered = { companies, buildings, types, transactions };
+	const registered: Registered = { companies, buildings, types, contracts, transactions };
 
 	// --- Transactions, a few rows at a time ---
 	const isTransaction = (l: Line) =>

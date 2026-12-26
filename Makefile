@@ -35,7 +35,8 @@ install:
 	terraform -chdir=infra workspace select -or-create prod
 
 # Site + local API + Postgres 17 in docker (data kept in the incorporadora-pgdata volume).
-# The AWS profile is only for reading spreadsheets with Bedrock (Importar Excel).
+# The AWS profile is only for reading files with Bedrock (Importar arquivo).
+# Contract documents are kept in local/documents instead of S3.
 run: db-migrate
 	AWS_PROFILE=$(PROFILE) bun run --watch api/dev.ts & API=$$!; trap "kill $$API" EXIT INT TERM; bun run dev -- --open
 
@@ -83,17 +84,19 @@ copy-local-prod: db-migrate
 check-local-prod: db-migrate
 	$(AWS_ENV) DSQL_ENDPOINT_PROD=$(call endpoint,prod) bun scripts/copy.ts local prod --check
 
-# Prod → dev: refreshes dev with real data. Both sides are migrated first.
+# Prod → dev: refreshes dev with real data and the contract documents. Both sides are migrated first.
 copy-prod-dev:
 	$(call migrate_aws,prod)
 	$(call migrate_aws,dev)
 	$(AWS_ENV) DSQL_ENDPOINT_PROD=$(call endpoint,prod) DSQL_ENDPOINT_DEV=$(call endpoint,dev) \
 		bun scripts/copy.ts prod dev
+	$(AWS) s3 sync s3://$$(TF_WORKSPACE=prod terraform -chdir=infra output -raw documents_bucket) \
+		s3://$$(TF_WORKSPACE=dev terraform -chdir=infra output -raw documents_bucket)
 
 # --- AWS deploy: make plan|output|deploy dev|prod ---
 
 # Lambda bundle (everything bundled: the Lambda runtime's SDK may not include dsql-signer).
-# Split, so the Bedrock library is read only when someone imports a spreadsheet.
+# Split, so the Bedrock library is read only when someone imports a file.
 build-api:
 	rm -rf api/dist
 	bun build api/src/handler.ts --target=node --format=esm --splitting --outdir=api/dist \

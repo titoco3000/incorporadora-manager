@@ -7,6 +7,8 @@
 	import { motion } from '$lib/motion';
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
+	import { uploadDocument } from '$lib/documents';
+	import DocumentInput from './DocumentInput.svelte';
 	import FormInput from './forms/components/FormInput.svelte';
 
 	// Edits one record. Nothing is saved until "Salvar". Mounted only while open.
@@ -68,6 +70,12 @@
 				if (option && option !== choiceOf(column, row)) Object.assign(changed, option.set);
 				continue;
 			}
+			if (type === 'document') {
+				// A new file is only sent when saving
+				if (!draft[key] && row[key])
+					Object.assign(changed, { documentKey: null, documentName: null });
+				continue;
+			}
 			const [before, after] = [stored(row[key]), stored(draft[key])];
 			const same =
 				type === 'value' && before !== null && after !== null
@@ -101,8 +109,12 @@
 	function save(e: SubmitEvent) {
 		e.preventDefault();
 		const changed = changes();
-		if (!Object.keys(changed).length) return onclose();
-		run(() => config.api.patch(row.id, changed), 'Alteração salva.');
+		const file = Object.values(draft).find((value) => value instanceof File);
+		if (!file && !Object.keys(changed).length) return onclose();
+		run(async () => {
+			if (file) Object.assign(changed, await uploadDocument(file));
+			return config.api.patch(row.id, changed);
+		}, 'Alteração salva.');
 	}
 
 	const remove = () => run(() => config.api.delete(row.id), 'Registro excluído.', ondelete);
@@ -127,7 +139,11 @@
 		</header>
 		<div class="fields">
 			{#each asked as column (column.key)}
-				<FormInput field={field(column)} bind:value={draft[column.key]} />
+				{#if column.type === 'document'}
+					<DocumentInput {row} label={column.label} bind:value={draft[column.key]} />
+				{:else}
+					<FormInput field={field(column)} bind:value={draft[column.key]} />
+				{/if}
 			{/each}
 		</div>
 		{#if row.companyId}

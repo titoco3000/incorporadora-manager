@@ -60,7 +60,19 @@ resource "aws_iam_role_policy" "api" {
         Resource = aws_ssm_parameter.jwt_secret.arn
       },
       {
-        # The model that reads imported spreadsheets (api/src/interpret.ts)
+        # Contract documents: the API signs the links the browser uses (api/src/documents.ts)
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "${aws_s3_bucket.documents.arn}/contracts/*"
+      },
+      {
+        # Text of scanned contracts (api/src/ocr.ts). Textract has no resources to restrict to.
+        Effect   = "Allow"
+        Action   = "textract:DetectDocumentText"
+        Resource = "*"
+      },
+      {
+        # The model that reads imported files (api/src/interpret.ts)
         Effect = "Allow"
         Action = "bedrock:InvokeModel"
         Resource = [
@@ -79,14 +91,15 @@ resource "aws_lambda_function" "api" {
   architectures    = ["arm64"]
   handler          = "index.handler"
   memory_size      = 512 # bcrypt is CPU-bound; CPU scales with memory
-  timeout          = 60  # reading a spreadsheet with Bedrock
+  timeout          = 60  # reading a file with Bedrock
   filename         = data.archive_file.api.output_path
   source_code_hash = data.archive_file.api.output_base64sha256
 
   environment {
     variables = {
-      DSQL_ENDPOINT = local.dsql_endpoint
-      SSM_PREFIX    = local.ssm_prefix
+      DSQL_ENDPOINT    = local.dsql_endpoint
+      SSM_PREFIX       = local.ssm_prefix
+      DOCUMENTS_BUCKET = aws_s3_bucket.documents.bucket
     }
   }
 

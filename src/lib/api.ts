@@ -172,6 +172,12 @@ export const api = {
 			entities: unknown,
 			rows: string
 		) => apiFetch('/api/import/transactions', 'POST', { ...reading, sheet, entities, rows }),
+		page: (
+			reading: { reading: string; fileName: string },
+			image: string
+		): Promise<{ text: string }> => apiFetch('/api/import/page', 'POST', { ...reading, image }),
+		contract: (reading: { reading: string; fileName: string }, text: string) =>
+			apiFetch('/api/import/contract', 'POST', { ...reading, text }),
 		cost: (): Promise<{
 			months: { month: string; cost: number; files: number }[];
 			readings: {
@@ -185,6 +191,10 @@ export const api = {
 		}> => apiFetch('/api/import/cost?'),
 		save: (data: Record<string, unknown>): Promise<{ historyId: number; count: number }> =>
 			apiFetch('/api/import', 'POST', data)
+	},
+	documents: {
+		// Where to send a new PDF, and the key that goes in the contract
+		create: (): Promise<{ key: string; url: string }> => apiFetch('/api/documents', 'POST')
 	},
 	history: {
 		get: (

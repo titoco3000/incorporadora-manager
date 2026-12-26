@@ -20,7 +20,8 @@ export interface Column {
 	key: string;
 	label: string;
 	// 'kind': Entrada or Despesa, taken from the transaction type
-	type: CustomInputType | 'kind';
+	// 'document': the PDF of a contract; the cell is its name, shown as an icon that opens it
+	type: CustomInputType | 'kind' | 'document';
 	width: number;
 	choices?: Choice[]; // for 'choice' and 'companyRole': the row has the columns they set, not `key`
 	when?: (row: Record<string, any>) => boolean; // rows it applies to: '-' in the others
@@ -175,7 +176,10 @@ export const tables: Record<TableType, TableConfig> = {
 		title: 'Contratos',
 		singular: 'contrato',
 		sort: { key: 'startDate', direction: 'desc' },
-		create: [{ label: 'Novo contrato', href: '/form/contract' }],
+		create: [
+			{ label: 'Importar PDF', href: '/import' },
+			{ label: 'Novo contrato', href: '/form/contract' }
+		],
 		api: api.contracts,
 		columns: [
 			{ key: 'startDate', label: 'Início', type: 'date', width: 130, required: true },
@@ -183,6 +187,7 @@ export const tables: Record<TableType, TableConfig> = {
 			{ key: 'companyId', label: 'Empresa', type: 'company', width: 240, required: true },
 			{ key: 'buildingId', label: 'Imóvel', type: 'building', width: 200, required: true },
 			{ key: 'startValue', label: 'Valor inicial', type: 'value', width: 170 },
+			{ key: 'documentName', label: 'Documento', type: 'document', width: 160 },
 			obs
 		]
 	},

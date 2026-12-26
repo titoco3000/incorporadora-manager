@@ -39,7 +39,7 @@ export function screenOf(path: string): Screen {
 		return { key: path, label: 'Ficha da empresa', parent: '/table/company' };
 	}
 	if (section === 'import') {
-		return { key: path, label: 'Importar Excel', parent: '/form/expense' };
+		return { key: path, label: 'Importar arquivo', parent: '/form/expense' };
 	}
 	if (section === 'settings') return { key: path, label: 'Configurações' };
 	if (section === 'users') return { key: path, label: 'Usuários e acesso', parent: '/settings' };

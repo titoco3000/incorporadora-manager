@@ -36,6 +36,13 @@
       "when": 1798143259796,
       "tag": "0004_investment",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798299369100,
+      "tag": "0005_contract_document",
+      "breakpoints": true
     }
   ]
 }

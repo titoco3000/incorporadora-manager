@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import { interpretContracts } from '$lib/contractPdfs';
+	import { isPdf, uploadDocument } from '$lib/documents';
 	import ChoiceInput from '$lib/components/ChoiceInput.svelte';
 	import CustomInput from '$lib/components/CustomInput.svelte';
 	import SelectInput from '$lib/components/SelectInput.svelte';
@@ -18,7 +20,15 @@
 	import { choiceOf, investment, movement } from '$lib/tables';
 	import { showToast } from '$lib/toast.svelte';
 	import type { Choice, CustomInputType } from '$lib/types/CustomInput';
-	import { Check, CircleAlert, FileSpreadsheet, LoaderCircle, Trash2, Undo2 } from 'lucide-svelte';
+	import {
+		Check,
+		CircleAlert,
+		FileSpreadsheet,
+		FileText,
+		LoaderCircle,
+		Trash2,
+		Undo2
+	} from 'lucide-svelte';
 	import { onDestroy, tick } from 'svelte';
 
 	interface Column {
@@ -152,6 +162,12 @@
 	];
 
 	let fileName = $state('');
+	let pdf = $state(false); // contracts in PDF, and not a spreadsheet
+	let several = $state(false); // more than one PDF
+	// Already uploaded: not again if saving fails and is repeated
+	let sent = new WeakMap<File, { documentKey: string; documentName: string }>();
+	let hasScan = $state(false); // some pages of the PDF are images
+	let warnings = $state.raw<string[]>([]);
 	let progress = $state<Progress | null>(null);
 	let seconds = $state(0); // since the file was chosen
 	let stepStart = $state(0);
@@ -162,6 +178,7 @@
 		companies: [],
 		buildings: [],
 		types: [],
+		contracts: [],
 		transactions: []
 	});
 	let unused = $state.raw<string[]>([]);
@@ -259,11 +276,21 @@
 	const sum = (rows: ImportItem[]) => rows.reduce((n, i) => n + Number(i.data.value ?? 0), 0);
 
 	// --- Waiting ---
-	const steps = [
-		{ id: 'open', label: 'Abrir o arquivo' },
-		{ id: 'entities', label: 'Procurar empresas e imóveis novos' },
-		{ id: 'transactions', label: 'Ler os lançamentos' }
-	] as const;
+	const steps = $derived<{ id: Progress['step']; label: string }[]>(
+		several
+			? [{ id: 'files', label: 'Ler os contratos' }]
+			: pdf
+				? [
+						{ id: 'open', label: 'Abrir o arquivo' },
+						...(hasScan ? [{ id: 'scan' as const, label: 'Ler as páginas digitalizadas' }] : []),
+						{ id: 'entities', label: 'Entender o contrato' }
+					]
+				: [
+						{ id: 'open', label: 'Abrir o arquivo' },
+						{ id: 'entities', label: 'Procurar empresas e imóveis novos' },
+						{ id: 'transactions', label: 'Ler os lançamentos' }
+					]
+	);
 	const stepIndex = $derived(steps.findIndex((s) => s.id === progress?.step));
 
 	// How much of the bar is full. The model gives no progress inside a request, so between answers
@@ -271,7 +298,14 @@
 	const percent = $derived.by(() => {
 		if (!progress || progress.step === 'open') return 2;
 		const waited = (typical: number) => 1 - Math.exp(-(seconds - stepStart) / typical);
-		if (progress.step === 'entities') return 5 + 40 * waited(25);
+		if (progress.step === 'files') {
+			const { done = 0, total = 1 } = progress;
+			return 2 + 96 * Math.max(done / total, 0.9 * waited(8 * total));
+		}
+		if (progress.step === 'scan') return 5 + (50 * (progress.done ?? 0)) / (progress.total || 1);
+		if (progress.step === 'entities') {
+			return hasScan ? 55 + 42 * waited(25) : 5 + (pdf ? 90 : 40) * waited(25);
+		}
 		const { done = 0, total = 0 } = progress;
 		const real = total ? done / total : 1;
 		return 45 + 55 * Math.max(real, 0.9 * waited(35));
@@ -287,24 +321,40 @@
 	onDestroy(stopWaiting);
 
 	// --- Steps ---
-	async function open(file: File | undefined) {
-		if (!file || progress) return;
+	async function open(list: FileList | null | undefined) {
+		const files = [...(list ?? [])];
+		if (!files.length || progress) return;
 		error = '';
+		const pdfs = files.every(isPdf);
+		if (files.length > 1 && !pdfs) {
+			error = 'Escolha uma planilha por vez, ou vários contratos em PDF.';
+			return;
+		}
 		const current = ++attempt;
-		fileName = file.name;
+		pdf = pdfs;
+		several = files.length > 1;
+		fileName = several ? `${files.length} contratos em PDF` : files[0].name;
+		sent = new WeakMap();
+		warnings = [];
+		hasScan = false;
 		seconds = stepStart = 0;
 		progress = { step: 'open' };
 		const start = Date.now();
 		timer = setInterval(() => (seconds = Math.floor((Date.now() - start) / 1000)), 500);
 		try {
-			const result = await interpretFile(file, (next) => {
+			const onprogress = (next: Progress) => {
 				if (current !== attempt) throw new Error('Cancelado'); // stops the next requests
 				if (next.step !== progress?.step) stepStart = seconds;
 				progress = next;
-			});
+				if (next.step === 'scan') hasScan = true;
+			};
+			const result = pdfs
+				? await interpretContracts(files, onprogress)
+				: await interpretFile(files[0], onprogress);
 			if (current !== attempt) return;
 			registered = result.registered;
 			unused = result.unused;
+			warnings = result.warnings ?? [];
 			items = result.items;
 			limits = {};
 			checked = false;
@@ -333,19 +383,25 @@
 		types: 'transactionTypeId'
 	};
 	const isNew = (item: ImportItem) => item.table in FIELDS;
-	const registeredName = (table: ImportTable, id: number) =>
-		registered[table as NewTable].find((r) => r.id === id)?.name;
+	const nameOf = (table: ImportTable, id: number | string) =>
+		typeof id === 'number'
+			? registered[table as NewTable].find((r) => r.id === id)?.name
+			: items.find((i) => i.key === id)?.data.name;
 
-	const registeredOptions = (item: ImportItem): { id: number; name: string }[] =>
-		registered[item.table as NewTable];
+	// With several contracts, it may also be another new one, written in another way
+	const otherOptions = (item: ImportItem): { id: number | string; name: string }[] => [
+		...registered[item.table as NewTable],
+		...(several ? added(item.table).filter((o) => o.id !== item.key) : [])
+	];
 
 	function usedIn(item: ImportItem) {
+		if (pdf) return ''; // a contract has no rows to point to
 		const field = FIELDS[item.table as NewTable];
 		const rows = items.filter((i) => i.data[field] === item.key).map((i) => i.row);
 		return rows.length > 12 ? `${rows.slice(0, 12).join(', ')}...` : rows.join(', ');
 	}
 
-	function useRegistered(item: ImportItem, id: number) {
+	function useOther(item: ImportItem, id: number | string) {
 		if (item.sameAs) return; // the list may tell the same choice twice
 		const field = FIELDS[item.table as NewTable];
 		item.moved = items.filter((i) => i.data[field] === item.key).map((i) => ({ item: i, field }));
@@ -364,6 +420,40 @@
 		item.removed = false;
 	}
 
+	// Another contract of the same company for the same building: maybe this one, already registered
+	const sameContract = (item: ImportItem) =>
+		item.table === 'contracts' && !item.removed
+			? registered.contracts.find(
+					(c) => c.companyId === item.data.companyId && c.buildingId === item.data.buildingId
+				)
+			: undefined;
+
+	// The same in this list: maybe the same contract in two files. An amendment is a contract of its
+	// own, and starts on another date.
+	const repeatedContract = (item: ImportItem) =>
+		item.table === 'contracts' &&
+		!item.removed &&
+		item.data.companyId !== null &&
+		item.data.buildingId !== null &&
+		included.some(
+			(i) =>
+				i !== item &&
+				i.table === 'contracts' &&
+				i.data.companyId === item.data.companyId &&
+				i.data.buildingId === item.data.buildingId &&
+				i.data.startDate === item.data.startDate
+		);
+
+	// One after the other: with a slow connection, several at once would take the same time
+	async function withDocuments() {
+		const contracts = [];
+		for (const { key, data, file } of included.filter((i) => i.table === 'contracts')) {
+			if (file && !sent.has(file)) sent.set(file, await uploadDocument(file));
+			contracts.push({ ...data, key, ...(file && sent.get(file)) });
+		}
+		return contracts;
+	}
+
 	async function save() {
 		if (saving) return;
 		error = '';
@@ -380,13 +470,16 @@
 		const rows = (table: ImportTable) =>
 			included.filter((i) => i.table === table).map((i) => ({ ...i.data, key: i.key }));
 		try {
+			const contracts = await withDocuments();
 			const { historyId, count } = await api.import.save({
-				fileName,
+				fileName: several
+					? `${new Set(contracts.map((r) => r.documentKey)).size} contratos em PDF`
+					: fileName,
 				companies: rows('companies'),
 				buildings: rows('buildings'),
 				types: rows('types'),
 				contacts: rows('contacts'),
-				contracts: rows('contracts'),
+				contracts,
 				transactions: rows('transactions')
 			});
 			const transactions = included.some((i) => i.table === 'transactions');
@@ -395,7 +488,7 @@
 				historyId
 			});
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			await goto(transactions ? '/table/transaction' : '/history');
+			await goto(transactions ? '/table/transaction' : pdf ? '/table/contract' : '/history');
 		} catch (e) {
 			error = (e as Error).message || 'Não foi possível importar. Nada foi gravado.';
 		} finally {
@@ -417,7 +510,7 @@
 </script>
 
 <main>
-	<h1>Importar Excel</h1>
+	<h1>Importar arquivo</h1>
 
 	{#if progress}
 		<div class="waiting">
@@ -443,6 +536,10 @@
 							{step.label}
 							{#if step.id === 'entities' && progress.found}
 								<small>Encontrou: {progress.found}</small>
+							{:else if step.id === 'files'}
+								<small>{progress.done} de {progress.total} prontos</small>
+							{:else if step.id === 'scan' && progress.step === 'scan'}
+								<small>{progress.done} de {progress.total} páginas prontas</small>
 							{:else if step.id === 'transactions' && progress.total}
 								<small>{progress.done} de {progress.total} linhas prontas</small>
 							{/if}
@@ -451,15 +548,21 @@
 				{/each}
 			</ol>
 			<div class="time">
-				<span>Tempo: <strong>{clock}</strong>. Costuma levar de 1 a 2 minutos.</span>
+				<span
+					>Tempo: <strong>{clock}</strong>. Costuma levar {several
+						? 'alguns segundos por contrato'
+						: pdf
+							? 'menos de 1 minuto'
+							: 'de 1 a 2 minutos'}.</span
+				>
 				<button class="btn" onclick={stopWaiting}>Cancelar</button>
 			</div>
 			<p>Nada é gravado agora. Você confere tudo antes. Não feche esta página.</p>
 		</div>
 	{:else if !items.length}
 		<p>
-			Escolha uma planilha. O sistema mostra o que entendeu, e você corrige antes de gravar qualquer
-			coisa.
+			Escolha uma planilha do Excel, ou um ou mais contratos em PDF. O sistema mostra o que
+			entendeu, e você corrige antes de gravar qualquer coisa.
 		</p>
 		<label
 			class="drop"
@@ -472,16 +575,17 @@
 			ondrop={(e) => {
 				e.preventDefault();
 				dragging = false;
-				open(e.dataTransfer?.files[0]);
+				open(e.dataTransfer?.files);
 			}}
 		>
 			<FileSpreadsheet size={40} />
-			<span><strong>Escolher arquivo</strong><br />ou arraste para cá (.xls ou .xlsx)</span>
+			<span><strong>Escolher arquivo</strong><br />ou arraste para cá (Excel ou PDF)</span>
 			<input
 				type="file"
-				accept=".xls,.xlsx"
+				accept=".xls,.xlsx,.pdf"
+				multiple
 				onchange={(e) => {
-					open(e.currentTarget.files?.[0]);
+					open(e.currentTarget.files);
 					e.currentTarget.value = '';
 				}}
 			/>
@@ -490,8 +594,15 @@
 	{:else}
 		<p>
 			Isto é o que será adicionado de <strong>{fileName}</strong>. Corrija o que estiver errado e
-			retire o que não deve entrar. As linhas estão na mesma ordem do Excel. Nada foi gravado ainda.
+			retire o que não deve entrar.
+			{pdf
+				? several
+					? 'Cada PDF será guardado junto com o seu contrato.'
+					: 'O PDF será guardado junto com o contrato.'
+				: 'As linhas estão na mesma ordem do Excel.'}
+			Nada foi gravado ainda.
 		</p>
+		{#each warnings as warning, i (i)}<p class="error" role="alert">{warning}</p>{/each}
 
 		{#each shown as section (section.id)}
 			{@const limit = limits[section.id] ?? PAGE}
@@ -522,7 +633,7 @@
 				</header>
 				<div class="table" role="table" aria-labelledby={section.id}>
 					<div class="row head" role="row">
-						<span class="line" role="columnheader">Linha</span>
+						<span class="line" role="columnheader">{pdf ? 'Página' : 'Linha'}</span>
 						{#each section.columns as column (column.key)}
 							<span role="columnheader" style="flex: {flex(column)}">
 								{column.label}{column.required ? ' *' : ''}
@@ -535,7 +646,7 @@
 						<div class="item" class:removed={item.removed}>
 							<div class="row" role="row">
 								<span class="line" role="cell" title={item.source}>
-									<span class="label">Linha do Excel</span>{item.row}
+									<span class="label">{pdf ? 'Página do PDF' : 'Linha do Excel'}</span>{item.row}
 								</span>
 								{#each section.columns as column (column.key)}
 									{@const options = optionsFor(column)}
@@ -593,6 +704,49 @@
 									{/if}
 								</div>
 							</div>
+							{#if item.from}
+								<p class="note">
+									<FileText size={18} />
+									<span>
+										{item.from.slice(0, 5).join(' · ')}
+										{#if item.from.length > 5}e mais {item.from.length - 5}{/if}
+									</span>
+								</p>
+							{/if}
+							{#if repeatedContract(item)}
+								<p class="note warning">
+									<CircleAlert size={18} />
+									<span>
+										<strong>Pode ser repetido.</strong> Há outro contrato nesta lista com a mesma empresa,
+										o mesmo imóvel e o mesmo início. Se for o mesmo documento, retire um.
+									</span>
+								</p>
+							{/if}
+							{#if sameContract(item)}
+								{@const existing = sameContract(item)!}
+								<p class="note warning">
+									<CircleAlert size={18} />
+									<span>
+										<strong>Pode ser repetido.</strong> No sistema há um contrato desta empresa para
+										este imóvel, com início em {formatDate(existing.startDate)}.
+										{#if pdf}
+											Se for o mesmo, {several ? 'retire daqui' : 'cancele'} e anexe o PDF a ele: em Contratos,
+											clique na linha dele. Se for um aditivo ou uma renovação, pode importar.
+										{/if}
+									</span>
+								</p>
+							{/if}
+							{#each item.quotes ?? [] as { label, text }, i (i)}
+								<p class="note" class:warning={!text}>
+									{#if text}
+										<Check size={18} />
+										<span><strong>{label}:</strong> “{text}”</span>
+									{:else}
+										<CircleAlert size={18} />
+										<span><strong>{label}:</strong> confira no PDF, não achei o trecho exato.</span>
+									{/if}
+								</p>
+							{/each}
 							{#if match}
 								<p class="note" class:warning={!match.exact}>
 									{#if match.exact}
@@ -615,8 +769,10 @@
 									{#if item.sameAs}
 										<span>
 											Não será cadastrado de novo. Será usado
-											<strong>{registeredName(item.table, item.sameAs)}</strong>, que já está no
-											sistema.
+											<strong>{nameOf(item.table, item.sameAs)}</strong>{typeof item.sameAs ===
+											'number'
+												? ', que já está no sistema.'
+												: ', desta mesma lista.'}
 										</span>
 									{:else if item.removed}
 										<span>
@@ -632,10 +788,8 @@
 											<span>Já existe com outro nome?</span>
 											<span class="choice">
 												<SelectInput
-													bind:value={
-														() => null as any, (o: any) => o && useRegistered(item, Number(o.id))
-													}
-													options={registeredOptions(item)}
+													bind:value={() => null as any, (o: any) => o && useOther(item, o.id)}
+													options={otherOptions(item)}
 													aria-label="Já existe com outro nome?"
 													placeholder="Escolher da lista"
 												/>

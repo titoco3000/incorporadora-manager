@@ -81,7 +81,10 @@ export const contract = pgTable('contract', {
 		.notNull(),
 	startValue: numeric('start_value', { precision: 12, scale: 2 }),
 	expirationDate: date('expiration_date'),
-	obs: text('obs')
+	obs: text('obs'),
+	// The signed PDF: where it is in S3 (api/src/documents.ts) and the name the file had
+	documentKey: text('document_key'),
+	documentName: text('document_name')
 });
 
 export const contact = pgTable('contact', {
@@ -148,7 +151,7 @@ export const transaction = pgTable(
 	(t) => [unique('document_company_unique').on(t.document, t.companyId)]
 );
 
-// What each call to the language model used (Importar Excel). Calls of one file share `reading`.
+// What each call to the language model used (Importar arquivo). Calls of one file share `reading`.
 // `cost` is kept as calculated at the time, in US dollars, so a new price does not change the past.
 // Not a reference to user: this table stays out of the copies between databases.
 export const aiUsage = pgTable('ai_usage', {

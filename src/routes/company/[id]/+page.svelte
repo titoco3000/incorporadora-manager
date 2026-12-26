@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import DocumentLink from '$lib/components/DocumentLink.svelte';
 	import RecentTransactions from '$lib/components/RecentTransactions.svelte';
 	import RecordDialog from '$lib/components/RecordDialog.svelte';
 	import { formatDate, today } from '$lib/dates';
@@ -94,6 +95,7 @@
 									'sem data'}
 								{#if contract.startValue}<br />{formatMoney(contract.startValue)}{/if}
 							</span>
+							<DocumentLink row={contract} />
 							<button class="btn" onclick={() => (editing = { type: 'contract', row: contract })}>
 								Editar
 							</button>

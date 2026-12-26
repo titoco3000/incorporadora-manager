@@ -44,7 +44,10 @@ api/src/
   db/                - Drizzle schema, client, error mapping
   routes/            - One file per resource; crud.ts is the generic one, pages.ts the home page data
   history.ts         - History recording and undo (an import is one entry with all its rows)
-  interpret.ts       - Reads spreadsheets with Amazon Ergo on Bedrock (prompts and answer format)
+  interpret.ts       - Reads spreadsheets and contracts with Amazon Ergo on Bedrock (prompts and answer format)
+  ocr.ts             - Text of scanned pages, with Amazon Textract
+  usage.ts           - Records what each paid call cost
+  documents.ts       - Links to send and open the PDF of a contract (S3; local/documents when local)
 src/
   app.css            - Theme colors, text size, shared .btn styles
   lib/
@@ -55,6 +58,9 @@ src/
     trail.svelte.ts  - The way back ("Voltar" button)
     history.ts       - History entries as readable text
     spreadsheet.ts   - Imported Excel files: cells, and what the model understood as rows to review
+    contractPdf.ts   - Imported contracts in PDF: text, and what the model understood, to review
+    contractPdfs.ts  - Several contracts at once, in one review with nothing repeated
+    documents.ts     - Sends the PDF of a contract
     types/           - Shared TypeScript types
     components/      - Reusable Svelte components
   routes/
@@ -62,7 +68,7 @@ src/
     form/[form]/     - Registration forms
     table/[table]/   - Tables
     company/[id]/    - One company: totals, contacts, contracts, last transactions
-    import/          - Import an Excel file: review, correct, remove, then save
+    import/          - Import an Excel file or a contract in PDF: review, correct, remove, then save
     settings/        - Text size, theme, links to the rarely used pages
     ai-cost/         - What reading the imported files cost (table ai_usage)
     history/, users/ - History; who has access and invites

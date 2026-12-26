@@ -30,6 +30,7 @@
 	import { scale as grow } from 'svelte/transition';
 	import { MediaQuery } from 'svelte/reactivity';
 	import ColumnFilter from './ColumnFilter.svelte';
+	import DocumentLink from './DocumentLink.svelte';
 	import RecordDialog from './RecordDialog.svelte';
 
 	// Use inside {#key type}: order, widths and filters belong to one table.
@@ -208,7 +209,7 @@
 	const cardValue = columns.find((c) => c.type === 'value');
 	const cardText = (row: Row) =>
 		columns
-			.filter((c) => c !== cardTitle && c !== cardValue)
+			.filter((c) => c !== cardTitle && c !== cardValue && c.type !== 'document')
 			.map((c) => {
 				const text = cellText(c, row, lookups);
 				// 'Sim' alone would not say what it is about
@@ -333,7 +334,7 @@
 		{#if narrow.current}
 			<ul>
 				{#each visible.slice(0, limit) as row (row.id)}
-					<li>
+					<li class:with-document={row.documentKey}>
 						<button class="card" onclick={() => openRow(row)}>
 							<span class="line">
 								<strong>{cellText(cardTitle, row, lookups)}</strong>
@@ -341,6 +342,7 @@
 							</span>
 							{cardText(row)}
 						</button>
+						<DocumentLink {row} />
 					</li>
 				{/each}
 			</ul>
@@ -393,6 +395,8 @@
 								<td class:number={column.type === 'value'} title={text}>
 									{#if i === 0}
 										<button class="open" aria-label="Abrir {config.singular} {text}">{text}</button>
+									{:else if column.type === 'document'}
+										<div class="document"><DocumentLink {row} /></div>
 									{:else}
 										{text}
 									{/if}
@@ -589,6 +593,17 @@
 		color: var(--text-color-2);
 		font-weight: 600;
 		user-select: text;
+	}
+	.document {
+		margin: -0.25rem 0;
+	}
+	.with-document {
+		display: flex;
+		align-items: center;
+	}
+	.with-document .card {
+		flex: 1;
+		min-width: 0;
 	}
 	.empty {
 		padding: 2rem;

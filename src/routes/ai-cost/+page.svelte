@@ -6,7 +6,7 @@
 
 	const dollars = (value: number) =>
 		value.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });
-	const files = (n: number) => `${n} ${n === 1 ? 'planilha' : 'planilhas'}`;
+	const files = (n: number) => `${n} ${n === 1 ? 'arquivo' : 'arquivos'}`;
 	const monthName = (month: string) =>
 		new Date(`${month}-15T12:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 	const now = new Date();
@@ -36,7 +36,7 @@
 				{/each}
 			</ul>
 
-			<h2>Últimas planilhas lidas</h2>
+			<h2>Últimos arquivos lidos</h2>
 			<ul>
 				{#each readings as { id, fileName, person, date, calls, cost } (id)}
 					<li>
@@ -51,7 +51,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p>Nenhuma planilha foi lida desde que o custo começou a ser anotado.</p>
+			<p>Nenhum arquivo foi lido desde que o custo começou a ser anotado.</p>
 		{/if}
 
 		<p class="about">

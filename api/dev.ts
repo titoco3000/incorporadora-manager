@@ -13,9 +13,31 @@ if (!['localhost', '127.0.0.1', '::1'].includes(host)) {
 }
 process.env.JWT_SECRET ??= 'local-dev-secret';
 
-const { app } = await import('./src/app.ts');
+// Documents stay on this machine, not in S3 (see src/documents.ts)
+delete process.env.DOCUMENTS_BUCKET;
 
-Bun.serve({ port: PORT, fetch: app.fetch });
+const { app } = await import('./src/app.ts');
+const { LOCAL_PATH } = await import('./src/documents.ts');
+
+async function localDocument(request: Request, key: string) {
+	if (!/^contracts\/[\w-]+\.pdf$/.test(key)) return new Response(null, { status: 404 });
+	const file = Bun.file(`${import.meta.dir}/../local/documents/${key}`);
+	if (request.method === 'PUT') {
+		await Bun.write(file, await request.arrayBuffer());
+		return new Response();
+	}
+	if (!(await file.exists())) return new Response('Arquivo não encontrado', { status: 404 });
+	return new Response(file);
+}
+
+Bun.serve({
+	port: PORT,
+	fetch(request) {
+		const { pathname } = new URL(request.url);
+		if (!pathname.startsWith(LOCAL_PATH)) return app.fetch(request);
+		return localDocument(request, pathname.slice(LOCAL_PATH.length));
+	}
+});
 console.log(`[api] http://localhost:${PORT}`);
 
 export {};

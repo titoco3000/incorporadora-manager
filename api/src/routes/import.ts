@@ -1,4 +1,4 @@
-// /api/import — spreadsheets: what is in them (nothing is saved), and saving what was confirmed.
+// /api/import — spreadsheets and contracts in PDF: what is in them (nothing is saved), and saving what was confirmed.
 import { Hono, type Context } from 'hono';
 import { desc, eq, sql } from 'drizzle-orm';
 import { db, write, type Tx } from '../db/index.ts';
@@ -13,6 +13,7 @@ const app = new Hono<Env>();
 const interpret = () => import('../interpret.ts');
 
 const MAX_TEXT = 600_000;
+const MAX_IMAGE = 5_500_000; // base64; the Lambda takes at most 6 MB per request
 const MAX_ROWS = 2_000; // DSQL: at most 3,000 rows modified per transaction
 
 const TOO_BIG = 'O arquivo é muito grande. Divida em arquivos menores.';
@@ -44,6 +45,32 @@ app.post('/transactions', async (c) => {
 	try {
 		const { readTransactions } = await interpret();
 		return c.json(await readTransactions(readingOf(c, body), sheet, entities, rows));
+	} catch (error) {
+		console.error(error);
+		return c.json({ error: UNREADABLE }, 502);
+	}
+});
+
+// A scanned page (JPEG in base64) of a contract: its text
+app.post('/page', async (c) => {
+	const { image, ...body } = await c.req.json();
+	if (typeof image !== 'string' || !image) return c.json({ error: UNREADABLE }, 400);
+	if (image.length > MAX_IMAGE) return c.json({ error: TOO_BIG }, 400);
+	try {
+		const { readPage } = await import('../ocr.ts');
+		return c.json({ text: await readPage(readingOf(c, body), Buffer.from(image, 'base64')) });
+	} catch (error) {
+		console.error(error);
+		return c.json({ error: UNREADABLE }, 502);
+	}
+});
+
+app.post('/contract', async (c) => {
+	const { text, ...body } = await c.req.json();
+	if (typeof text !== 'string' || !text) return c.json({ error: 'O arquivo está vazio' }, 400);
+	if (text.length > MAX_TEXT) return c.json({ error: TOO_BIG }, 400);
+	try {
+		return c.json(await (await interpret()).readContract(readingOf(c, body), text));
 	} catch (error) {
 		console.error(error);
 		return c.json({ error: UNREADABLE }, 502);
@@ -178,7 +205,9 @@ async function save(tx: Tx, body: Record<string, Input[]>) {
 			companyId: required(ref(r.companyId), 'empresa do contrato'),
 			buildingId: required(ref(r.buildingId), 'imóvel do contrato'),
 			startValue: clean(r.startValue),
-			obs: clean(r.obs)
+			obs: clean(r.obs),
+			documentKey: clean(r.documentKey),
+			documentName: clean(r.documentName)
 		}))
 	);
 	await insert(

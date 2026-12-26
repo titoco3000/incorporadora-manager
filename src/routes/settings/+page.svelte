@@ -37,7 +37,7 @@
 			href: '/ai-cost',
 			icon: CircleDollarSign,
 			label: 'Custo da IA',
-			text: 'Quanto custou ler as planilhas em Importar Excel'
+			text: 'Quanto custou ler as planilhas e os contratos importados'
 		}
 	];
 
