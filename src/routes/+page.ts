@@ -9,7 +9,7 @@ export interface Dashboard {
 	start: string;
 	end: string;
 	month: InOut & { start: string; previous: InOut & { end: string } };
-	monthly: (InOut & { month: string })[];
+	monthly: (InOut & { month: string; investment: number })[];
 	unusual: (Total & { average: number })[];
 	contracts: {
 		id: number;

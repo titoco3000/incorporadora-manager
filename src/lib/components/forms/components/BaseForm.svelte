@@ -20,6 +20,8 @@
 		onClear?: () => void;
 	} = $props();
 
+	const asked = $derived(fields.filter((f) => !f.when || f.when(data)));
+
 	let form: HTMLFormElement;
 	let saving = $state(false);
 	let error = $state('');
@@ -32,12 +34,12 @@
 
 		try {
 			const payload: Record<string, any> = {};
-			for (const field of fields) {
+			for (const field of asked) {
 				const raw = data[field.name];
 				const value = raw && typeof raw === 'object' && 'id' in raw ? raw.id : raw;
-				// Unchecked means false, not "use the default"
-				if (field.type === 'bool') payload[field.postKey || field.name] = !!value;
-				else if (value) payload[field.postKey || field.name] = value;
+				if (field.choices) {
+					Object.assign(payload, field.choices.find((c) => c.label === value)?.set);
+				} else if (value) payload[field.postKey || field.name] = value;
 			}
 
 			const saved = await post(payload);
@@ -60,7 +62,7 @@
 <form bind:this={form} onsubmit={handleSubmit}>
 	<h1 class="form-title">{label}</h1>
 	<div class="form-fields">
-		{#each fields as field (field.name)}
+		{#each asked as field (field.name)}
 			<FormInput {field} bind:value={data[field.name as keyof T]} />
 		{/each}
 	</div>

@@ -209,8 +209,11 @@
 	const cardText = (row: Row) =>
 		columns
 			.filter((c) => c !== cardTitle && c !== cardValue)
-			.filter((c) => c.type !== 'bool' || row[c.key])
-			.map((c) => (c.type === 'bool' ? c.label : cellText(c, row, lookups)))
+			.map((c) => {
+				const text = cellText(c, row, lookups);
+				// 'Sim' alone would not say what it is about
+				return c.when ? (text === 'Sim' ? c.label : '') : text;
+			})
 			.filter(Boolean)
 			.join(' · ');
 

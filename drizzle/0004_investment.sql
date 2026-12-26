@@ -1,0 +1,1 @@
+ALTER TABLE "transaction_type" ADD COLUMN "is_investment" boolean;

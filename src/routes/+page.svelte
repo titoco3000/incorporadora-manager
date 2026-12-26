@@ -61,7 +61,7 @@
 				href: transactions({ date, ...expenses })
 			},
 			{
-				label: income >= expense ? 'Sobrou' : 'Faltou',
+				label: income >= expense ? 'Lucro' : 'Prejuízo',
 				value: Math.abs(income - expense),
 				href: transactions({ date })
 			}

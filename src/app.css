@@ -25,9 +25,10 @@
 
 	--primary-color: #1d4ed8;
 
-	/* Charts: a pair that color-blind people can tell apart, checked on both backgrounds */
+	/* Charts: three that color-blind people can tell apart, checked on both backgrounds */
 	--income-color: light-dark(#2a78d6, #3987e5);
 	--expense-color: light-dark(#eb6834, #d95926);
+	--investment-color: light-dark(#00a383, #00a888);
 	--slice-1: light-dark(#257de0, #338ced);
 	--slice-2: light-dark(#f47230, #e76624);
 	--slice-3: light-dark(#00b894, #00a888);

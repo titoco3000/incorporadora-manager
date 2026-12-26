@@ -25,7 +25,7 @@
 	const details = $derived(
 		company
 			? tables.company.columns
-					.filter((c) => c.key !== 'name' && c.type !== 'bool')
+					.filter((c) => c.key !== 'name' && !c.choices)
 					.map((c) => ({ label: c.label, text: cellText(c, company, lookups) }))
 					.filter((d) => d.text)
 			: []

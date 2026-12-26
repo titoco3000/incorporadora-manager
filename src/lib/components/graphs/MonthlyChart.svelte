@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { formatMoney } from '$lib/format';
 
-	// Income and expenses per month, side by side. Each month links to its transactions.
+	// Income, expenses and investments per month, side by side. Each month links to its transactions.
 	let {
 		months,
 		href
 	}: {
-		months: { month: string; income: number; expense: number }[];
+		months: { month: string; income: number; expense: number; investment: number }[];
 		href: (month: string) => string;
 	} = $props();
 
 	let hovered = $state<number | null>(null);
 
-	const max = $derived(Math.max(1, ...months.flatMap((m) => [m.income, m.expense])));
+	const max = $derived(Math.max(1, ...months.flatMap((m) => [m.income, m.expense, m.investment])));
 	// A round step that gives 3 to 6 lines
 	const step = $derived.by(() => {
 		const power = 10 ** Math.floor(Math.log10(max / 3));
@@ -35,6 +35,7 @@
 <div class="legend">
 	<span><i class="income"></i> Entradas</span>
 	<span><i class="expense"></i> Despesas</span>
+	<span><i class="investment"></i> Investimentos</span>
 </div>
 <div class="chart">
 	<div class="axis" aria-hidden="true">
@@ -43,11 +44,13 @@
 		{/each}
 	</div>
 	<div class="months">
-		{#each months as { month, income, expense }, i (month)}
+		{#each months as { month, income, expense, investment }, i (month)}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a
 				href={href(month)}
-				aria-label="{long(month)}: entradas {formatMoney(income)}, despesas {formatMoney(expense)}"
+				aria-label="{long(month)}: entradas {formatMoney(income)}, despesas {formatMoney(
+					expense
+				)}, investimentos {formatMoney(investment)}"
 				onpointerenter={() => (hovered = i)}
 				onpointerleave={() => (hovered = null)}
 				onfocus={() => (hovered = i)}
@@ -56,6 +59,7 @@
 				<div class="bars">
 					<div class="bar income" style="height: {height(income)}"></div>
 					<div class="bar expense" style="height: {height(expense)}"></div>
+					<div class="bar investment" style="height: {height(investment)}"></div>
 				</div>
 				<span class="name">{short(month)}</span>
 				{#if hovered === i}
@@ -63,7 +67,8 @@
 						<strong>{long(month)}</strong>
 						<span><i class="income"></i> Entradas: {formatMoney(income)}</span>
 						<span><i class="expense"></i> Despesas: {formatMoney(expense)}</span>
-						<span>Resultado: {formatMoney(income - expense)}</span>
+						<span><i class="investment"></i> Investimentos: {formatMoney(investment)}</span>
+						<span>Resultado: {formatMoney(income - expense - investment)}</span>
 					</div>
 				{/if}
 			</a>
@@ -74,7 +79,8 @@
 <style>
 	.legend {
 		display: flex;
-		gap: 1.25rem;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.25rem;
 		margin-bottom: 1rem;
 	}
 	.legend span,
@@ -93,6 +99,9 @@
 	}
 	.expense {
 		background: var(--expense-color);
+	}
+	.investment {
+		background: var(--investment-color);
 	}
 	.chart {
 		position: relative;
@@ -141,7 +150,7 @@
 		gap: 2px;
 	}
 	.bar {
-		width: 34%;
+		width: 27%;
 		max-width: 22px;
 		border-radius: 4px 4px 0 0;
 		transform-origin: bottom;
@@ -181,6 +190,9 @@
 		left: auto;
 	}
 	@media (max-width: 700px) {
+		.bars {
+			gap: 1px;
+		}
 		.months a:nth-child(odd) .name {
 			visibility: hidden;
 		}

@@ -1,11 +1,13 @@
 <script lang="ts">
-	import type { CustomInputType } from '$lib/types/CustomInput';
+	import type { Choice, CustomInputType } from '$lib/types/CustomInput';
 	import { api } from '$lib/api';
 	import { normalize } from '$lib/format';
 	import { showToast } from '$lib/toast.svelte';
 	import ValueInput from './ValueInput.svelte';
 	import DateInput from './DateInput.svelte';
 	import SelectInput from './SelectInput.svelte';
+	import ChoiceInput from './ChoiceInput.svelte';
+	import CompanyRoleInput from './CompanyRoleInput.svelte';
 
 	type Option = { id: number; name: string };
 
@@ -13,11 +15,13 @@
 		type,
 		value = $bindable(),
 		allowCreate = false,
+		choices = [],
 		...rest
 	}: {
 		type: CustomInputType;
 		value: any;
 		allowCreate?: boolean; // offer "Cadastrar ..." in the supplier and client lists
+		choices?: Choice[]; // for 'choice' and 'companyRole'
 		[key: string]: any;
 	} = $props();
 
@@ -88,8 +92,23 @@
 	/>
 {:else if type === 'obs'}
 	<textarea autocomplete="off" {...rest} bind:value></textarea>
-{:else if type === 'bool'}
-	<input {...rest} bind:checked={value} type="checkbox" />
+{:else if type === 'choice'}
+	<ChoiceInput
+		bind:value
+		{choices}
+		id={rest.id}
+		label={rest['aria-label'] ?? rest.placeholder}
+		required={rest.required}
+		disabled={rest.disabled}
+	/>
+{:else if type === 'companyRole'}
+	<CompanyRoleInput
+		bind:value
+		{choices}
+		id={rest.id}
+		label={rest['aria-label'] ?? rest.placeholder}
+		disabled={rest.disabled}
+	/>
 {:else if type === 'value' || type === 'number'}
 	<ValueInput autocomplete="off" {...rest} bind:value />
 {:else if type === 'date'}
@@ -127,9 +146,5 @@
 	textarea {
 		min-height: 5rem;
 		resize: vertical;
-	}
-	input[type='checkbox'] {
-		width: 1.5rem;
-		height: 1.5rem;
 	}
 </style>

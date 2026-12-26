@@ -1,6 +1,9 @@
+import type { Choice } from './CustomInput';
+
 export type FormFieldType =
 	| 'text'
-	| 'bool'
+	| 'choice'
+	| 'companyRole'
 	| 'obs'
 	| 'value'
 	| 'number'
@@ -27,6 +30,8 @@ export type FormFieldDefinition = {
 	required?: boolean;
 	value?: FormFieldValue;
 	postKey?: string;
+	choices?: Choice[]; // for 'choice' and 'companyRole'
+	when?: (data: Record<string, any>) => boolean; // only asked if true
 	allowCreate?: boolean; // supplier and client lists: offer to register what was typed
 	onChange?: (value: any) => void;
 };

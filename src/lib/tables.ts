@@ -2,7 +2,7 @@
 import { api } from '$lib/api';
 import { formatDate } from '$lib/dates';
 import { formatMoney } from '$lib/format';
-import type { CustomInputType } from '$lib/types/CustomInput';
+import type { Choice, CustomInputType } from '$lib/types/CustomInput';
 
 export type TableType =
 	| 'transaction'
@@ -22,6 +22,8 @@ export interface Column {
 	// 'kind': Entrada or Despesa, taken from the transaction type
 	type: CustomInputType | 'kind';
 	width: number;
+	choices?: Choice[]; // for 'choice' and 'companyRole': the row has the columns they set, not `key`
+	when?: (row: Record<string, any>) => boolean; // rows it applies to: '-' in the others
 	required?: boolean;
 	readonly?: boolean; // calculated: shown, but not in the edit form
 }
@@ -63,13 +65,44 @@ const usualType: Column = {
 	type: 'transactionType',
 	width: 220
 };
-const isSupplier: Column = { key: 'isSupplier', label: 'Fornecedor', type: 'bool', width: 170 };
-const isClient: Column = { key: 'isClient', label: 'Cliente', type: 'bool', width: 140 };
+export const relation: Column & { type: 'companyRole' } = {
+	key: 'relation',
+	label: 'Cadastro',
+	type: 'companyRole',
+	width: 220,
+	required: true,
+	choices: [
+		{ label: 'Fornecedor', set: { isSupplier: true, isClient: false } },
+		{ label: 'Cliente', set: { isSupplier: false, isClient: true } },
+		{ label: 'Fornecedor e cliente', set: { isSupplier: true, isClient: true } }
+	]
+};
+export const movement: Column & { type: 'choice' } = {
+	key: 'movement',
+	label: 'Movimento',
+	type: 'choice',
+	width: 170,
+	required: true,
+	choices: [
+		{ label: 'Entrada', set: { isExpense: false, isInvestment: false } },
+		{ label: 'Despesa', set: { isExpense: true } }
+	]
+};
+// Investments are expenses too: only the monthly chart shows them apart
+export const investment: Column & { type: 'choice' } = {
+	key: 'investment',
+	label: 'Investimento',
+	type: 'choice',
+	width: 170,
+	when: (row) => !!row.isExpense,
+	choices: [
+		{ label: 'Não', set: { isInvestment: false } },
+		{ label: 'Sim', set: { isInvestment: true } }
+	]
+};
 
 const byName: Sort = { key: 'name', direction: 'asc' };
 const detail = (row: Row) => `/company/${row.id}`;
-const newSupplier = { label: 'Novo fornecedor', href: '/form/supplier' };
-const newClient = { label: 'Novo cliente', href: '/form/client' };
 
 export const tables: Record<TableType, TableConfig> = {
 	transaction: {
@@ -100,28 +133,28 @@ export const tables: Record<TableType, TableConfig> = {
 		title: 'Empresas',
 		singular: 'empresa',
 		sort: byName,
-		create: [newSupplier, newClient],
+		create: [{ label: 'Nova empresa', href: '/form/company' }],
 		api: api.companies,
 		detail,
-		columns: [name, isSupplier, isClient, cnpj, usualType, hqAddress, stateId, municipalityId, obs]
+		columns: [name, relation, cnpj, usualType, hqAddress, stateId, municipalityId, obs]
 	},
 	supplier: {
 		title: 'Fornecedores',
 		singular: 'fornecedor',
 		sort: byName,
-		create: [newSupplier],
+		create: [{ label: 'Novo fornecedor', href: '/form/supplier' }],
 		api: api.suppliers,
 		detail,
-		columns: [name, cnpj, usualType, isClient, obs]
+		columns: [name, cnpj, usualType, relation, obs]
 	},
 	client: {
 		title: 'Clientes',
 		singular: 'cliente',
 		sort: byName,
-		create: [newClient],
+		create: [{ label: 'Novo cliente', href: '/form/client' }],
 		api: api.clients,
 		detail,
-		columns: [name, cnpj, hqAddress, stateId, municipalityId, isSupplier, obs]
+		columns: [name, cnpj, hqAddress, stateId, municipalityId, relation, obs]
 	},
 	contact: {
 		title: 'Contatos',
@@ -178,7 +211,7 @@ export const tables: Record<TableType, TableConfig> = {
 		sort: byName,
 		create: [{ label: 'Novo tipo', href: '/form/transaction-type' }],
 		api: api.transactionTypes,
-		columns: [name, { key: 'isExpense', label: 'É despesa', type: 'bool', width: 150 }]
+		columns: [name, movement, investment]
 	}
 };
 
@@ -216,7 +249,11 @@ export async function loadLookups(): Promise<Lookups> {
 
 export const isExpense = (row: Row, l: Lookups) => l.expenseTypes.has(row.transactionTypeId);
 
+export const choiceOf = (column: Column, row: Record<string, any>) =>
+	column.choices?.find((c) => Object.entries(c.set).every(([key, on]) => !!row[key] === on));
+
 export function cellText(column: Column, row: Row, l: Lookups): string {
+	if (column.when && !column.when(row)) return '-';
 	const value = row[column.key];
 	switch (column.type) {
 		case 'kind':
@@ -225,8 +262,9 @@ export function cellText(column: Column, row: Row, l: Lookups): string {
 		case 'building':
 		case 'transactionType':
 			return value == null ? '' : (l[column.type].get(value) ?? '');
-		case 'bool':
-			return value ? 'Sim' : 'Não';
+		case 'choice':
+		case 'companyRole':
+			return choiceOf(column, row)?.label ?? '';
 		case 'date':
 			return formatDate(value);
 		case 'value':

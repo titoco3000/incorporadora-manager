@@ -42,6 +42,7 @@
 				placeholder={field.label}
 				required={field.required}
 				allowCreate={field.allowCreate}
+				choices={field.choices}
 				id={field.name}
 				style="padding: 0.5rem 0.75rem; min-height: 44px;"
 			/>

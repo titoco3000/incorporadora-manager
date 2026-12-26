@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import ChoiceInput from '$lib/components/ChoiceInput.svelte';
 	import CustomInput from '$lib/components/CustomInput.svelte';
 	import SelectInput from '$lib/components/SelectInput.svelte';
 	import { formatDate } from '$lib/dates';
@@ -14,8 +15,9 @@
 		type Progress,
 		type Registered
 	} from '$lib/spreadsheet';
+	import { choiceOf, investment, movement } from '$lib/tables';
 	import { showToast } from '$lib/toast.svelte';
-	import type { CustomInputType } from '$lib/types/CustomInput';
+	import type { Choice, CustomInputType } from '$lib/types/CustomInput';
 	import { Check, CircleAlert, FileSpreadsheet, LoaderCircle, Trash2, Undo2 } from 'lucide-svelte';
 	import { onDestroy, tick } from 'svelte';
 
@@ -24,6 +26,8 @@
 		label: string;
 		type: CustomInputType;
 		width: number; // rem
+		choices?: Choice[];
+		when?: (data: Record<string, any>) => boolean;
 		required?: boolean;
 	}
 	interface Section {
@@ -127,7 +131,7 @@
 			one: 'tipo',
 			many: 'tipos',
 			has: inTable('types'),
-			columns: [name, { key: 'isExpense', label: 'É despesa', type: 'bool', width: 7 }]
+			columns: [name, { ...movement, width: 13 }, { ...investment, width: 10 }]
 		},
 		{
 			id: 'income',
@@ -222,7 +226,7 @@
 	);
 
 	function problem(item: ImportItem, column: Column): string {
-		if (item.removed) return '';
+		if (item.removed || column.choices) return ''; // a choice always has one option
 		const value = item.data[column.key];
 		if (column.type in optionIds) {
 			const found = optionIds[column.type as keyof typeof optionIds].has(value);
@@ -536,13 +540,7 @@
 								{#each section.columns as column (column.key)}
 									{@const options = optionsFor(column)}
 									{@const wrong = problem(item, column)}
-									<div
-										class="cell"
-										class:problem={wrong}
-										class:check={column.type === 'bool'}
-										role="cell"
-										style="flex: {flex(column)}"
-									>
+									<div class="cell" class:problem={wrong} role="cell" style="flex: {flex(column)}">
 										<span class="label">{column.label}</span>
 										{#if options}
 											<SelectInput
@@ -554,6 +552,22 @@
 												disabled={item.removed}
 												aria-label={column.label}
 												placeholder={wrong}
+											/>
+										{:else if column.when && !column.when(item.data)}
+											-
+										{:else if column.choices}
+											<ChoiceInput
+												bind:value={
+													() => choiceOf(column, item.data)?.label,
+													(label) =>
+														Object.assign(
+															item.data,
+															column.choices!.find((c) => c.label === label)?.set
+														)
+												}
+												choices={column.choices}
+												disabled={item.removed}
+												label={column.label}
 											/>
 										{:else}
 											<CustomInput
@@ -872,9 +886,6 @@
 		text-overflow: ellipsis;
 	}
 	.cell :global(.date-input input.picker) {
-		min-height: 0;
-	}
-	.cell.check :global(input) {
 		min-height: 0;
 	}
 	.cell:focus-within {

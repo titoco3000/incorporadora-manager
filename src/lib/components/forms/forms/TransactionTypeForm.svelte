@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { api } from '$lib/api';
+	import { investment, movement } from '$lib/tables';
 	import BaseForm from '../components/BaseForm.svelte';
 
-	let formData = $state({});
+	const empty = () => ({ [investment.key]: 'Não' });
+	let formData = $state<Record<string, any>>(empty());
 </script>
 
 <BaseForm
@@ -13,15 +15,23 @@
 			label: 'Nome',
 			type: 'text',
 			name: 'name',
-			size: 0.5,
 			required: true
 		},
 		{
-			label: 'É uma Despesa',
-			type: 'bool',
-			name: 'isExpense',
-			size: 0.5
+			label: movement.label,
+			type: 'choice',
+			name: movement.key,
+			choices: movement.choices,
+			required: true
+		},
+		{
+			label: investment.label,
+			type: 'choice',
+			name: investment.key,
+			choices: investment.choices,
+			when: (data) => data[movement.key] === 'Despesa'
 		}
 	]}
 	post={api.transactionTypes.post}
+	onClear={() => (formData = empty())}
 />

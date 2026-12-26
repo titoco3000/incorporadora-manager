@@ -119,7 +119,11 @@ async function save(tx: Tx, body: Record<string, Input[]>) {
 		schema.transactionType,
 		'transaction_type',
 		types,
-		types.map((r) => ({ name: required(r.name, 'nome do tipo'), isExpense: !!r.isExpense }))
+		types.map((r) => ({
+			name: required(r.name, 'nome do tipo'),
+			isExpense: !!r.isExpense,
+			isInvestment: !!r.isExpense && !!r.isInvestment
+		}))
 	);
 
 	const buildings = rows('buildings');

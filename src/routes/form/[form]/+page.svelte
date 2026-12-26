@@ -1,9 +1,8 @@
 <script lang="ts">
 	import BuildingForm from '$lib/components/forms/forms/BuildingForm.svelte';
-	import ClientForm from '$lib/components/forms/forms/ClientForm.svelte';
+	import CompanyForm from '$lib/components/forms/forms/CompanyForm.svelte';
 	import ContactForm from '$lib/components/forms/forms/ContactForm.svelte';
 	import ContractForm from '$lib/components/forms/forms/ContractForm.svelte';
-	import SupplierForm from '$lib/components/forms/forms/SupplierForm.svelte';
 	import TransactionForm from '$lib/components/forms/forms/TransactionForm.svelte';
 	import TransactionTypeForm from '$lib/components/forms/forms/TransactionTypeForm.svelte';
 	import RecentTransactions from '$lib/components/RecentTransactions.svelte';
@@ -14,9 +13,7 @@
 	const formMap = {
 		'transaction-type': TransactionTypeForm,
 		contact: ContactForm,
-		supplier: SupplierForm,
 		building: BuildingForm,
-		client: ClientForm,
 		contract: ContractForm
 	};
 </script>
@@ -39,6 +36,10 @@
 			<TransactionForm kind={data.form} />
 		{/key}
 		<RecentTransactions rows={data.recent ?? []} />
+	{:else if data.form === 'company' || data.form === 'supplier' || data.form === 'client'}
+		{#key data.form}
+			<CompanyForm kind={data.form} />
+		{/key}
 	{:else}
 		{@const Form = formMap[data.form]}
 		<Form />

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import type { FormFieldDefinition } from '$lib/types/forms';
-	import { tables, type Row, type TableType } from '$lib/tables';
+	import { choiceOf, tables, type Row, type TableType } from '$lib/tables';
 	import { showToast } from '$lib/toast.svelte';
 	import { Trash2, X } from 'lucide-svelte';
 	import { motion } from '$lib/motion';
@@ -25,7 +25,22 @@
 	const config = $derived(tables[type]);
 	const columns = $derived(config.columns.filter((c) => !c.readonly));
 
-	let draft = $state<Record<string, any>>(untrack(() => ({ ...row })));
+	let draft = $state<Record<string, any>>(
+		untrack(() => ({
+			...row,
+			...Object.fromEntries(
+				columns.filter((c) => c.choices).map((c) => [c.key, choiceOf(c, row)?.label])
+			)
+		}))
+	);
+	// The row as it would be saved with the options chosen so far
+	const chosen = $derived(
+		Object.assign(
+			{ ...row },
+			...columns.map((c) => c.choices?.find((o) => o.label === draft[c.key])?.set)
+		)
+	);
+	const asked = $derived(columns.filter((c) => !c.when || c.when(chosen)));
 	let error = $state('');
 	let busy = $state(false);
 
@@ -33,8 +48,9 @@
 		name: `edit-${column.key}`,
 		label: column.label,
 		type: column.type as FormFieldDefinition['type'],
+		choices: column.choices,
 		required: column.required,
-		size: column.type === 'obs' ? 1 : 0.5
+		size: column.type === 'obs' || column.choices ? 1 : 0.5
 	});
 
 	// What the API stores: ids instead of the chosen option, null instead of an empty text
@@ -45,7 +61,13 @@
 
 	function changes() {
 		const changed: Record<string, any> = {};
-		for (const { key, type } of columns) {
+		for (const column of asked) {
+			const { key, type } = column;
+			if (column.choices) {
+				const option = column.choices.find((c) => c.label === draft[key]);
+				if (option && option !== choiceOf(column, row)) Object.assign(changed, option.set);
+				continue;
+			}
 			const [before, after] = [stored(row[key]), stored(draft[key])];
 			const same =
 				type === 'value' && before !== null && after !== null
@@ -104,7 +126,7 @@
 			</button>
 		</header>
 		<div class="fields">
-			{#each columns as column (column.key)}
+			{#each asked as column (column.key)}
 				<FormInput field={field(column)} bind:value={draft[column.key]} />
 			{/each}
 		</div>

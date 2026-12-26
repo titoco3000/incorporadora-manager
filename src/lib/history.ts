@@ -92,6 +92,7 @@ export function describeEntry(entry: HistoryEntry, lookups: Lookups): HistoryTex
 		return {
 			title,
 			lines: fields
+				.filter((c) => !c.when || (c.when(from) && c.when(to)))
 				.map((c) => [c.label, cellText(c, from, lookups), cellText(c, to, lookups)])
 				.filter(([, a, b]) => a !== b)
 				.map(([label, a, b]) => `${label}: ${a || '(vazio)'} para ${b || '(vazio)'}`)
@@ -101,7 +102,7 @@ export function describeEntry(entry: HistoryEntry, lookups: Lookups): HistoryTex
 		title,
 		lines: [
 			fields
-				.filter((c) => c.key !== 'name' && c.type !== 'bool')
+				.filter((c) => c.key !== 'name' && (!c.when || c.when(record)))
 				.map((c) => [c.label, cellText(c, record, lookups)])
 				.filter(([, text]) => text)
 				.map(([label, text]) => `${label}: ${text}`)

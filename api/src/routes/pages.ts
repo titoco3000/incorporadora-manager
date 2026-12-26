@@ -32,17 +32,28 @@ async function totalsBetween(start: string, end: string): Promise<Totals> {
 	};
 }
 
-// One entry per month, including the ones with no transactions
+// One entry per month, including the ones with no transactions. Only here investments are apart from
+// the other expenses.
+const kind = sql<'income' | 'expense' | 'investment'>`case
+	when not ${transactionType.isExpense} then 'income'
+	when ${transactionType.isInvestment} then 'investment'
+	else 'expense' end`;
+
 async function totalsPerMonth(months: string[], end: string) {
 	const rows = await db
-		.select({ month, isExpense: transactionType.isExpense, total })
+		.select({ month, kind, total })
 		.from(transaction)
 		.innerJoin(transactionType, eq(transaction.transactionTypeId, transactionType.id))
 		.where(between(`${months[0]}-01`, end))
-		.groupBy(month, transactionType.isExpense);
-	const find = (m: string, isExpense: boolean) =>
-		rows.find((r) => r.month === m && r.isExpense === isExpense)?.total ?? 0;
-	return months.map((m) => ({ month: m, income: find(m, false), expense: find(m, true) }));
+		.groupBy(month, kind);
+	const find = (m: string, k: string) =>
+		rows.find((r) => r.month === m && r.kind === k)?.total ?? 0;
+	return months.map((m) => ({
+		month: m,
+		income: find(m, 'income'),
+		expense: find(m, 'expense'),
+		investment: find(m, 'investment')
+	}));
 }
 
 // Expense types that already cost, this month, well above their average of the 6 months before.

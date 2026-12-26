@@ -32,7 +32,9 @@ export const transactionType = pgTable(
 	{
 		id: id(),
 		name: text('name').notNull(),
-		isExpense: boolean('is_expense').default(true).notNull()
+		isExpense: boolean('is_expense').default(true).notNull(),
+		// Only for expenses. Empty means no: DSQL adds columns without NOT NULL or DEFAULT.
+		isInvestment: boolean('is_investment')
 	},
 	(t) => [uniqueName('transaction_type_name_ci_unique', t.name)]
 );

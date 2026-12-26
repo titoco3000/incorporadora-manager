@@ -6,6 +6,7 @@ import type { PageLoad } from './$types';
 const forms = [
 	'income',
 	'expense',
+	'company',
 	'supplier',
 	'client',
 	'contact',
