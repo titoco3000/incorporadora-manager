@@ -46,7 +46,6 @@ export interface TableConfig {
 		delete: (id: number) => Promise<any>;
 	};
 	periodKey?: string; // date column the period shortcuts filter
-	sum?: string[]; // money columns added up in the footer
 }
 
 const name: Column = { key: 'name', label: 'Nome', type: 'text', width: 280, required: true };
@@ -197,12 +196,8 @@ export const tables: Record<TableType, TableConfig> = {
 		sort: byName,
 		create: [{ label: 'Novo imóvel', href: '/form/building' }],
 		api: api.buildings,
-		sum: ['income', 'expense', 'balance'],
 		columns: [
 			name,
-			{ key: 'income', label: 'Entradas', type: 'value', width: 170, readonly: true },
-			{ key: 'expense', label: 'Despesas', type: 'value', width: 170, readonly: true },
-			{ key: 'balance', label: 'Resultado', type: 'value', width: 170, readonly: true },
 			{ key: 'address', label: 'Endereço', type: 'text', width: 260, required: true },
 			{ key: 'iptuId', label: 'Nº IPTU', type: 'text', width: 160 },
 			{ key: 'insuranceInfo', label: 'Seguro', type: 'obs', width: 220 },

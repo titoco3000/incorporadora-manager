@@ -134,21 +134,15 @@
 
 	// --- Totals, always of the filtered rows ---
 	const totals = $derived.by(() => {
-		const add = (list: Row[], key: string) => list.reduce((sum, r) => sum + Number(r[key] ?? 0), 0);
-		if (type === 'transaction') {
-			const expenses = visible.filter((r) => isExpense(r, lookups));
-			const expense = add(expenses, 'value');
-			const income = add(visible, 'value') - expense;
-			return [
-				{ label: 'Entradas', value: income },
-				{ label: 'Despesas', value: expense },
-				{ label: 'Resultado', value: income - expense }
-			];
-		}
-		return (config.sum ?? []).map((key) => ({
-			label: columns.find((c) => c.key === key)!.label,
-			value: add(visible, key)
-		}));
+		if (type !== 'transaction') return [];
+		const add = (list: Row[]) => list.reduce((sum, r) => sum + Number(r.value ?? 0), 0);
+		const expense = add(visible.filter((r) => isExpense(r, lookups)));
+		const income = add(visible) - expense;
+		return [
+			{ label: 'Entradas', value: income },
+			{ label: 'Despesas', value: expense },
+			{ label: 'Resultado', value: income - expense }
+		];
 	});
 
 	function exportFile() {
